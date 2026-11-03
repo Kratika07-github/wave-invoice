@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bot, ChevronDown, CirclePlus, PenLine, Pencil, Sparkles, X } from "lucide-react"
+import { ArrowLeft, Bot, ChevronDown, CirclePlus, PenLine, Pencil, Sparkles, X } from "lucide-react"
 import { apiDownload, apiGet, apiSend, apiUpload } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { defaultInvoiceNotes } from "@/lib/invoice-defaults"
@@ -45,6 +45,7 @@ export type DocKind = "invoice" | "estimate"
 type KindConfig = {
     segment: "invoices" | "estimates"
     listPath: string
+    listLabel: string
     noun: string
     defaultTitle: string
     numberField: "invoice_number" | "estimate_number"
@@ -66,13 +67,14 @@ const CONFIG: Record<DocKind, KindConfig> = {
     invoice: {
         segment: "invoices",
         listPath: "/sales/invoices",
+        listLabel: "Invoices",
         noun: "invoice",
         defaultTitle: "Invoice",
         numberField: "invoice_number",
         numberLabel: "Invoice Number",
         refField: "po_number",
-        refLabel: "P.O./S.O. number",
-        dateLabel: "Invoice date",
+        refLabel: "P.O./S.O. Number",
+        dateLabel: "Invoice Date",
         endField: "due_date",
         endLabel: "Payment Due",
         termsField: "payment_terms",
@@ -85,6 +87,7 @@ const CONFIG: Record<DocKind, KindConfig> = {
     estimate: {
         segment: "estimates",
         listPath: "/sales/estimates",
+        listLabel: "Estimates",
         noun: "estimate",
         defaultTitle: "Estimate",
         numberField: "estimate_number",
@@ -93,7 +96,7 @@ const CONFIG: Record<DocKind, KindConfig> = {
         refLabel: "Customer Ref",
         dateLabel: "Date",
         endField: "expiry_date",
-        endLabel: "Valid until",
+        endLabel: "Valid Until",
         termsField: "validity_terms",
         terms: VALIDITY_TERMS,
         defaultTerms: "net_30",
@@ -785,14 +788,22 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         }
     }
 
+    const Noun = cfg.noun.charAt(0).toUpperCase() + cfg.noun.slice(1)
+    const backLink = (
+        <Link to={cfg.listPath} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+            <ArrowLeft className="size-4" />
+            Back To {cfg.listLabel}
+        </Link>
+    )
     const heading = isEdit
-        ? `Edit ${cfg.noun} #${(docQ.data as unknown as Record<string, string> | undefined)?.[cfg.numberField] ?? ""}`
-        : `New ${cfg.noun}`
+        ? `Edit ${Noun} #${(docQ.data as unknown as Record<string, string> | undefined)?.[cfg.numberField] ?? ""}`
+        : `New ${Noun}`
 
     // "AI" tab: invoices made by AI billing, not this form.
     if (isInvoice && !isEdit && fillMode === "ai") {
         return (
             <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
+                {backLink}
                 <h1 className="mb-8 text-3xl font-semibold text-slate-900 sm:text-4xl">{heading}</h1>
                 <div role="tablist" aria-label="How To Fill This Invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
                     <ModeTab active={false} onClick={() => setFillMode("manual")}>
@@ -812,6 +823,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
 
     return (
         <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
+            {backLink}
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">{heading}</h1>
                 <div className="flex items-center gap-3">
@@ -948,7 +960,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                         }}
                         onCreated={(c) => setExtraCustomers((x) => [...x, c])}
                         invalid={errors.length > 0 && !draft.customer_id}
-                        addLabel={isInvoice ? "Add a customer" : "Add customer"}
+                        addLabel={isInvoice ? "Add A Customer" : "Add Customer"}
                         flagged={review.has("customer")}
                         flaggedNote={customerNote}
                         onSeen={() => seen("customer")}
