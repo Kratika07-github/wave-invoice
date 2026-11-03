@@ -15,13 +15,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 // Mirrors _ALLOWED_TRANSITIONS in backend/app/api/estimates.py.
 const NEXT_STATUS: Record<string, { value: string; label: string }[]> = {
-    draft: [{ value: "sent", label: "Mark as sent" }],
+    draft: [{ value: "sent", label: "Mark As Sent" }],
     sent: [
-        { value: "accepted", label: "Mark as accepted" },
-        { value: "declined", label: "Mark as declined" },
+        { value: "accepted", label: "Mark As Accepted" },
+        { value: "declined", label: "Mark As Declined" },
     ],
-    accepted: [{ value: "declined", label: "Mark as declined" }],
-    declined: [{ value: "accepted", label: "Mark as accepted" }],
+    accepted: [{ value: "declined", label: "Mark As Declined" }],
+    declined: [{ value: "accepted", label: "Mark As Accepted" }],
 }
 
 export default function EstimateDetail() {
@@ -104,7 +104,7 @@ export default function EstimateDetail() {
         <div className="mx-auto max-w-5xl pb-16">
             <Link to="/sales/estimates" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
                 <ArrowLeft className="size-4" />
-                Back to estimates
+                Back To Estimates
             </Link>
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -134,7 +134,7 @@ export default function EstimateDetail() {
                     {nextStatuses.length > 0 && (
                         <Select onValueChange={(v) => updateStatus.mutate(v)}>
                             <SelectTrigger className="w-48">
-                                <SelectValue placeholder="Change status" />
+                                <SelectValue placeholder="Change Status" />
                             </SelectTrigger>
                             <SelectContent>
                                 {nextStatuses.map((s) => (
@@ -156,11 +156,11 @@ export default function EstimateDetail() {
                     )}
                     {converted ? (
                         <Button asChild>
-                            <Link to={`/sales/invoices/${estimate.converted_invoice_id}`}>View invoice</Link>
+                            <Link to={`/sales/invoices/${estimate.converted_invoice_id}`}>View Invoice</Link>
                         </Button>
                     ) : (
                         <Button onClick={() => convert.mutate()} disabled={convert.isPending}>
-                            <ArrowRightLeft /> {convert.isPending ? "Converting..." : "Convert to invoice"}
+                            <ArrowRightLeft /> {convert.isPending ? "Converting..." : "Convert To Invoice"}
                         </Button>
                     )}
                 </div>
@@ -170,7 +170,7 @@ export default function EstimateDetail() {
                 <p className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
                     This estimate was converted to an invoice.{" "}
                     <Link to={`/sales/invoices/${estimate.converted_invoice_id}`} className="font-semibold underline">
-                        Open the invoice
+                        Open The Invoice
                     </Link>
                 </p>
             )}
@@ -179,7 +179,7 @@ export default function EstimateDetail() {
                 <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
                 <Fact label="Total" value={formatCurrency(estimate.total, cur)} />
                 <Fact label="Date" value={formatDate(estimate.issue_date)} />
-                <Fact label="Valid until" value={estimate.expiry_date ? formatDate(estimate.expiry_date) : "—"} />
+                <Fact label="Valid Until" value={estimate.expiry_date ? formatDate(estimate.expiry_date) : "—"} />
             </div>
 
             <div className="mb-8">

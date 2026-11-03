@@ -43,8 +43,8 @@ export function LineItemsEditor<T extends FieldValues>({
                     <TableRow>
                         <TableHead>Description</TableHead>
                         <TableHead className="w-24">Qty</TableHead>
-                        <TableHead className="w-32">Unit price</TableHead>
-                        <TableHead className="w-32 text-right">Line total</TableHead>
+                        <TableHead className="w-32">Unit Price</TableHead>
+                        <TableHead className="w-32 text-right">Line Total</TableHead>
                         <TableHead className="w-10" />
                     </TableRow>
                 </TableHeader>
@@ -59,7 +59,7 @@ export function LineItemsEditor<T extends FieldValues>({
                                 <TableCell>
                                     <Input
                                         {...register(`${name}.${index}.description` as never)}
-                                        placeholder="Item description"
+                                        placeholder="Item Description"
                                     />
                                 </TableCell>
                                 <TableCell>
@@ -85,7 +85,7 @@ export function LineItemsEditor<T extends FieldValues>({
                                         variant="ghost"
                                         size="icon"
                                         onClick={() => remove(index)}
-                                        aria-label="Remove line item"
+                                        aria-label="Remove Line Item"
                                     >
                                         <Trash2 className="w-4 h-4 text-slate-400" />
                                     </Button>
@@ -106,7 +106,7 @@ export function LineItemsEditor<T extends FieldValues>({
                 }
             >
                 <Plus className="w-4 h-4 mr-1" />
-                Add line item
+                Add Line Item
             </Button>
 
             <div className="flex flex-col items-end gap-1 mt-2 text-sm">

@@ -25,29 +25,29 @@ type Kind = "text" | "money" | "number" | "date" | "currency" | "select" | "emai
 
 const LABELS: Record<string, string> = {
     "bill_to.name": "Customer (bill to)",
-    "bill_to.email": "Customer email",
+    "bill_to.email": "Customer Email",
     "bill_to.address": "Billing address",
-    "invoicing.send_to_email": "Send invoices to",
-    po_number: "PO number",
+    "invoicing.send_to_email": "Send Invoices To",
+    po_number: "PO Number",
     currency: "Currency",
     payment_terms_days: "Payment terms (days)",
     "invoicing.separate_invoice_per": "Invoices",
-    "invoicing.frequency": "Invoice how often",
+    "invoicing.frequency": "Invoice How Often",
     name: "Name",
     role: "Role",
-    kind: "Person or service",
+    kind: "Person Or Service",
     rate: "Rate",
     rate_unit: "Per",
-    overtime_rate: "Overtime rate",
+    overtime_rate: "Overtime Rate",
     start_date: "Start date",
     end_date: "End date",
-    end_client: "End client",
-    period_start: "Period from",
-    period_end: "Period to",
-    regular_hours: "Regular hours",
-    overtime_hours: "Overtime hours",
-    days_worked: "Days worked",
-    leave_days: "Leave days",
+    end_client: "End Client",
+    period_start: "Period From",
+    period_end: "Period To",
+    regular_hours: "Regular Hours",
+    overtime_hours: "Overtime Hours",
+    days_worked: "Days Worked",
+    leave_days: "Leave Days",
     approved: "Approved",
 }
 
@@ -57,23 +57,23 @@ const OPTIONS: Record<string, { value: string; label: string }[]> = {
         { value: "day", label: "Day" },
         { value: "week", label: "Week" },
         { value: "month", label: "Month" },
-        { value: "fixed", label: "Fixed price" },
+        { value: "fixed", label: "Fixed Price" },
     ],
     kind: [
         { value: "person", label: "Person" },
         { value: "service", label: "Service" },
     ],
     separate_invoice_per: [
-        { value: "none", label: "One invoice for all" },
-        { value: "consultant", label: "One per consultant" },
-        { value: "po", label: "One per PO" },
+        { value: "none", label: "One Invoice For All" },
+        { value: "consultant", label: "One Per Consultant" },
+        { value: "po", label: "One Per PO" },
     ],
     frequency: [
         { value: "monthly", label: "Monthly" },
-        { value: "semi_monthly", label: "Twice a month" },
-        { value: "biweekly", label: "Every 2 weeks" },
+        { value: "semi_monthly", label: "Twice A Month" },
+        { value: "biweekly", label: "Every 2 Weeks" },
         { value: "weekly", label: "Weekly" },
-        { value: "milestone", label: "On milestones" },
+        { value: "milestone", label: "On Milestones" },
         { value: "other", label: "Other" },
     ],
     approved: [
@@ -187,7 +187,7 @@ function DetailsBody({ businessId, docId, onClose }: { businessId: string; docId
         return (
             <>
                 <DialogHeader>
-                    <DialogTitle>Billing details</DialogTitle>
+                    <DialogTitle>Billing Details</DialogTitle>
                 </DialogHeader>
                 {q.isError ? <p className="text-sm text-red-700">{(q.error as Error).message}</p> : <div className="h-64 animate-pulse rounded bg-slate-100" />}
             </>
@@ -250,7 +250,7 @@ function DetailsBody({ businessId, docId, onClose }: { businessId: string; docId
     return (
         <>
             <DialogHeader>
-                <DialogTitle className="pr-6">Billing details</DialogTitle>
+                <DialogTitle className="pr-6">Billing Details</DialogTitle>
                 <p className="truncate text-sm text-slate-500" title={data.original_filename}>
                     {data.original_filename}
                 </p>
@@ -269,7 +269,7 @@ function DetailsBody({ businessId, docId, onClose }: { businessId: string; docId
                         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                         <span>
                             {data.review_count === 1 ? "1 detail needs" : `${data.review_count} details need`} a quick check. Fix it, or press{" "}
-                            <span className="font-semibold">Looks right</span>.
+                            <span className="font-semibold">Looks Right</span>.
                         </span>
                     </p>
                 )}
@@ -289,7 +289,7 @@ function DetailsBody({ businessId, docId, onClose }: { businessId: string; docId
                     </div>
                     {rowCount < ROW_LIMIT && (
                         <button type="button" onClick={addRow} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">
-                            <Plus className="size-4" /> {isTimesheet ? "Add a person" : "Add a consultant or service"}
+                            <Plus className="size-4" /> {isTimesheet ? "Add A Person" : "Add A Consultant Or Service"}
                         </button>
                     )}
                 </Section>
@@ -403,23 +403,23 @@ function FieldInput({
             {review && (
                 <span className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="inline-flex items-center gap-1 font-medium text-amber-800">
-                        <TriangleAlert className="size-3.5" /> Review it once
+                        <TriangleAlert className="size-3.5" /> Review It Once
                     </span>
                     <button type="button" disabled={busy} onClick={onConfirm} className="inline-flex items-center gap-0.5 font-semibold text-blue-700 hover:underline">
-                        <Check className="size-3.5" /> Looks right
+                        <Check className="size-3.5" /> Looks Right
                     </button>
                 </span>
             )}
             {field?.edited && !changed && (
                 <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-medium text-blue-800">Edited by you</span>
+                    <span className="font-medium text-blue-800">Edited By You</span>
                     <span>· AI read: {shown(path, field.ai_value)}</span>
                     <button type="button" disabled={busy} onClick={onUndo} className="inline-flex items-center gap-0.5 font-semibold text-blue-700 hover:underline">
                         <RotateCcw className="size-3" /> Undo
                     </button>
                 </span>
             )}
-            {field?.confirmed && !changed && <span className="text-xs font-medium text-green-800">Checked by you</span>}
+            {field?.confirmed && !changed && <span className="text-xs font-medium text-green-800">Checked By You</span>}
         </div>
     )
 }

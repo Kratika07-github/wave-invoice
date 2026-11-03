@@ -226,7 +226,7 @@ export function CashFlowChart({ data }: { data: CashFlowPoint[] }) {
                           rows: [
                               { label: "Inflow", value: h.inflow, swatch: "solid" },
                               { label: "Outflow", value: -h.outflow, swatch: "hatch" },
-                              { label: "Net change", value: h.net, swatch: "line" },
+                              { label: "Net Change", value: h.net, swatch: "line" },
                           ],
                       }
                     : null
@@ -376,7 +376,7 @@ export function ComparisonBarChart({ bars }: { bars: { label: string; value: num
     const height = H - 20
 
     return (
-        <svg viewBox={`0 0 ${W} ${height}`} className="w-full h-auto" role="img" aria-label="Net income comparison">
+        <svg viewBox={`0 0 ${W} ${height}`} className="w-full h-auto" role="img" aria-label="Net Income Comparison">
             <Gridlines axis={axis} />
             {bars.map((b, i) => {
                 const top = Math.min(axis.y(b.value), zero)
@@ -447,7 +447,7 @@ export function DonutChart({ slices }: { slices: DonutSlice[] }) {
     })
 
     return (
-        <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[280px] h-auto" role="img" aria-label="Expenses breakdown">
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[280px] h-auto" role="img" aria-label="Expenses Breakdown">
             <defs>
                 <HatchPattern id={patternId} />
             </defs>

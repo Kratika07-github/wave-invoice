@@ -101,12 +101,12 @@ export default function Vendors() {
                     <DialogTrigger asChild>
                         <Button>
                             <Plus className="w-4 h-4 mr-1" />
-                            New vendor
+                            New Vendor
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>New vendor</DialogTitle>
+                            <DialogTitle>New Vendor</DialogTitle>
                         </DialogHeader>
                         <form
                             onSubmit={handleSubmit((values) => createVendor.mutate(values))}
@@ -135,7 +135,7 @@ export default function Vendors() {
                                 <Input id="phone" {...register("phone")} />
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="billing_address">Billing address</Label>
+                                <Label htmlFor="billing_address">Billing Address</Label>
                                 <Input id="billing_address" {...register("billing_address")} />
                             </div>
                             {createVendor.isError && (
@@ -144,7 +144,7 @@ export default function Vendors() {
                                 </p>
                             )}
                             <Button type="submit" disabled={isSubmitting || createVendor.isPending}>
-                                {createVendor.isPending ? "Creating..." : "Create vendor"}
+                                {createVendor.isPending ? "Creating..." : "Create Vendor"}
                             </Button>
                         </form>
                     </DialogContent>

@@ -22,32 +22,32 @@ import {
 
 function greeting(date = new Date()): string {
     const h = date.getHours()
-    if (h < 12) return "Good morning"
-    if (h < 17) return "Good afternoon"
-    return "Good evening"
+    if (h < 12) return "Good Morning"
+    if (h < 17) return "Good Afternoon"
+    return "Good Evening"
 }
 
 type QuickAction = { label: string; icon: ElementType; to?: string; className: string; hint?: string }
 
 const QUICK_ACTIONS: QuickAction[] = [
-    { label: "Create estimate", icon: FilePen, to: "/sales/estimates/new", className: "bg-emerald-50 hover:bg-emerald-100" },
-    { label: "Create invoice", icon: FileText, to: "/sales/invoices/new", className: "bg-sky-100 hover:bg-sky-200" },
+    { label: "Create Estimate", icon: FilePen, to: "/sales/estimates/new", className: "bg-emerald-50 hover:bg-emerald-100" },
+    { label: "Create Invoice", icon: FileText, to: "/sales/invoices/new", className: "bg-sky-100 hover:bg-sky-200" },
     {
-        label: "Add transaction",
+        label: "Add Transaction",
         icon: ArrowLeftRight,
         className: "bg-violet-100",
         hint: "Transactions arrive with the Accounting module",
     },
-    { label: "Add bill", icon: IndianRupee, to: "/purchases/bills/new", className: "bg-orange-50 hover:bg-orange-100" },
+    { label: "Add Bill", icon: IndianRupee, to: "/purchases/bills/new", className: "bg-orange-50 hover:bg-orange-100" },
 ]
 
 const CARDS = [
-    { id: "overdue", label: "Overdue invoices and bills", Component: OverdueCard },
-    { id: "cash-flow", label: "Cash flow", Component: CashFlowCard },
-    { id: "profit-loss", label: "Profit and loss", Component: ProfitLossCard },
-    { id: "expenses", label: "Expenses breakdown", Component: ExpensesBreakdownCard },
-    { id: "net-income", label: "Net income", Component: NetIncomeCard },
-    { id: "payable-owing", label: "Payable and owing", Component: PayableOwingCard },
+    { id: "overdue", label: "Overdue Invoices And Bills", Component: OverdueCard },
+    { id: "cash-flow", label: "Cash Flow", Component: CashFlowCard },
+    { id: "profit-loss", label: "Profit And Loss", Component: ProfitLossCard },
+    { id: "expenses", label: "Expenses Breakdown", Component: ExpensesBreakdownCard },
+    { id: "net-income", label: "Net Income", Component: NetIncomeCard },
+    { id: "payable-owing", label: "Payable And Owing", Component: PayableOwingCard },
 ] as const
 
 const HIDDEN_CARDS_KEY = "dashboard.hiddenCards"
@@ -122,7 +122,7 @@ export default function Dashboard() {
             </div>
 
             <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-serif text-3xl text-slate-900 sm:text-4xl">Insights for you</h2>
+                <h2 className="font-serif text-3xl text-slate-900 sm:text-4xl">Insights For You</h2>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button
@@ -134,7 +134,7 @@ export default function Dashboard() {
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel>Show on dashboard</DropdownMenuLabel>
+                        <DropdownMenuLabel>Show On Dashboard</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         {CARDS.map((c) => (
                             <DropdownMenuCheckboxItem

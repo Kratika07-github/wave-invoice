@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
-/** Wave's "Add a customer" box: pick an existing customer or create one
+/** Wave's "Add A Customer" box: pick an existing customer or create one
  *  without leaving the invoice. */
 export function CustomerCard({
     businessId,
@@ -19,7 +19,7 @@ export function CustomerCard({
     onChange,
     onCreated,
     invalid,
-    addLabel = "Add a customer",
+    addLabel = "Add A Customer",
     flagged = false,
     flaggedNote,
     onSeen,
@@ -68,7 +68,7 @@ export function CustomerCard({
                         flagged ? "border-amber-400 bg-amber-50/50 ring-2 ring-amber-100" : "border-slate-200"
                     )}
                 >
-                    <div className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Bill to</div>
+                    <div className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Bill To</div>
                     <div className="text-base font-semibold text-slate-900">{selected.company || selected.name}</div>
                     {selected.company && selected.company !== selected.name && <div>{selected.name}</div>}
                     {selected.billing_address && <div className="whitespace-pre-line text-slate-700">{selected.billing_address}</div>}
@@ -84,7 +84,7 @@ export function CustomerCard({
                         }}
                         className="mt-2 font-semibold text-blue-700 hover:underline"
                     >
-                        Choose a different customer
+                        Choose A Different Customer
                     </button>
                 </div>
             ) : (
@@ -109,7 +109,7 @@ export function CustomerCard({
                             autoFocus
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Type a customer name"
+                            placeholder="Type A Customer Name"
                             className="h-11 flex-1 text-sm outline-none"
                         />
                     </div>
@@ -142,7 +142,7 @@ export function CustomerCard({
                         className="flex w-full items-center gap-2 border-t border-slate-200 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
                     >
                         <UserPlus className="size-4" />
-                        Create a new customer{query.trim() ? ` "${query.trim()}"` : ""}
+                        Create A New Customer{query.trim() ? ` "${query.trim()}"` : ""}
                     </button>
                 </div>
             )}
@@ -208,12 +208,12 @@ function NewCustomerDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Add a customer</DialogTitle>
+                    <DialogTitle>Add A Customer</DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col gap-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="nc-name">Contact name *</Label>
+                            <Label htmlFor="nc-name">Contact Name *</Label>
                             <Input id="nc-name" value={form.name} onChange={set("name")} />
                         </div>
                         <div className="flex flex-col gap-1.5">
@@ -230,7 +230,7 @@ function NewCustomerDialog({
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="nc-address">Billing address</Label>
+                        <Label htmlFor="nc-address">Billing Address</Label>
                         <Textarea id="nc-address" rows={3} value={form.billing_address} onChange={set("billing_address")} />
                     </div>
                     {error && <p className="text-sm text-red-600">{error}</p>}
@@ -240,7 +240,7 @@ function NewCustomerDialog({
                         Cancel
                     </Button>
                     <Button onClick={save} disabled={saving}>
-                        {saving ? "Saving..." : "Save customer"}
+                        {saving ? "Saving..." : "Save Customer"}
                     </Button>
                 </DialogFooter>
             </DialogContent>

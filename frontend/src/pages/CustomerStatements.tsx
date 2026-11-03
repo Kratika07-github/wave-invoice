@@ -64,8 +64,8 @@ function defaultRange() {
 }
 
 const TYPE_OPTIONS: { value: StatementType; label: string }[] = [
-    { value: "outstanding", label: "Outstanding invoices" },
-    { value: "activity", label: "Account activity" },
+    { value: "outstanding", label: "Outstanding Invoices" },
+    { value: "activity", label: "Account Activity" },
 ]
 
 // ---------------------------------------------------------------------------
@@ -147,7 +147,7 @@ export default function CustomerStatements() {
                                 entities={customers ?? []}
                                 value={customerId}
                                 onChange={setCustomerId}
-                                placeholder="Select a customer"
+                                placeholder="Select A Customer"
                             />
                         </div>
                     </div>
@@ -198,7 +198,7 @@ export default function CustomerStatements() {
                     disabled={!customerId || rangeInvalid}
                     className="h-12 rounded-full bg-blue-600 px-7 text-base font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    Create statement
+                    Create Statement
                 </button>
             </form>
 
@@ -247,14 +247,14 @@ function EmptyState({ hasCustomers }: { hasCustomers: boolean }) {
                 <path d="M114 122 l6 -1 l-3 -5 z" fill="#1e3a8a" />
                 <path d="M128 112 q14 30 22 46 M150 96 q12 30 30 54" fill="none" stroke="#1e3a8a" strokeWidth="2.5" strokeLinecap="round" />
             </svg>
-            <h2 className="mb-2 text-2xl font-semibold text-slate-900">Keep customers informed</h2>
+            <h2 className="mb-2 text-2xl font-semibold text-slate-900">Keep Customers Informed</h2>
             <p className="max-w-xl text-slate-600">
                 Remind customers about invoices they still owe, or send them a summary of their account activity
                 over a period. Pick a customer and a statement type above, then select Create statement.
             </p>
             {!hasCustomers && (
                 <Link to="/sales/customers" className="mt-4 text-sm font-medium text-blue-700 hover:underline">
-                    Add your first customer
+                    Add Your First Customer
                 </Link>
             )}
         </div>
@@ -290,7 +290,7 @@ function EmailButton({ statement }: { statement: Statement }) {
     return (
         <Button asChild>
             <a href={href} title={to ? `Opens your email app addressed to ${to}` : `No email saved for ${who}`}>
-                <Mail /> Email customer
+                <Mail /> Email Customer
             </a>
         </Button>
     )
@@ -337,7 +337,7 @@ function StatementDocument({ st }: { st: Statement }) {
             <div className="mb-10 flex flex-col justify-between gap-6 sm:flex-row">
                 <PartyBlock party={st.customer} heading="Bill to" />
                 <div className="w-full rounded-lg bg-slate-50 p-4 text-sm sm:w-80">
-                    <SummaryRow label="Statement date" value={formatDate(st.statement_date)} />
+                    <SummaryRow label="Statement Date" value={formatDate(st.statement_date)} />
                     {isActivity && st.activity_summary ? (
                         <>
                             <SummaryRow label={`Opening balance on ${formatDate(st.start)}`} value={parseFloat(st.activity_summary.opening_balance)} />
@@ -348,8 +348,8 @@ function StatementDocument({ st }: { st: Statement }) {
                     ) : st.outstanding_summary ? (
                         <>
                             <SummaryRow label="Overdue" value={parseFloat(st.outstanding_summary.overdue)} />
-                            <SummaryRow label="Not yet due" value={parseFloat(st.outstanding_summary.not_yet_due)} />
-                            <SummaryRow label="Amount due" value={parseFloat(st.outstanding_summary.total_due)} strong />
+                            <SummaryRow label="Not Yet Due" value={parseFloat(st.outstanding_summary.not_yet_due)} />
+                            <SummaryRow label="Amount Due" value={parseFloat(st.outstanding_summary.total_due)} strong />
                         </>
                     ) : null}
                 </div>
@@ -378,8 +378,8 @@ function OutstandingTable({ st }: { st: Statement }) {
             <thead>
                 <tr>
                     <th className={cn(th, "rounded-tl-md")}>Invoice #</th>
-                    <th className={th}>Invoice date</th>
-                    <th className={th}>Due date</th>
+                    <th className={th}>Invoice Date</th>
+                    <th className={th}>Due Date</th>
                     <th className={cn(th, "text-right")}>Total</th>
                     <th className={cn(th, "text-right")}>Paid</th>
                     <th className={cn(th, "rounded-tr-md text-right")}>Due</th>
@@ -408,7 +408,7 @@ function OutstandingTable({ st }: { st: Statement }) {
             </tbody>
             <tfoot>
                 <tr className="font-semibold text-slate-900">
-                    <td colSpan={5} className="px-3 pt-4 text-right">Amount due</td>
+                    <td colSpan={5} className="px-3 pt-4 text-right">Amount Due</td>
                     <td className="px-3 pt-4 text-right tabular-nums">{formatMoney(st.amount_due)}</td>
                 </tr>
             </tfoot>
@@ -431,7 +431,7 @@ function ActivityTable({ st }: { st: Statement }) {
             <tbody>
                 <tr className="bg-slate-50">
                     <td className={td}>{formatDate(st.start)}</td>
-                    <td className={cn(td, "font-medium")}>Opening balance</td>
+                    <td className={cn(td, "font-medium")}>Opening Balance</td>
                     <td className={td} />
                     <td className={cn(td, "text-right tabular-nums")}>{formatMoney(s.opening_balance)}</td>
                 </tr>
@@ -460,7 +460,7 @@ function ActivityTable({ st }: { st: Statement }) {
             </tbody>
             <tfoot>
                 <tr className="font-semibold text-slate-900">
-                    <td colSpan={3} className="px-3 pt-4 text-right">Balance due</td>
+                    <td colSpan={3} className="px-3 pt-4 text-right">Balance Due</td>
                     <td className="px-3 pt-4 text-right tabular-nums">{formatMoney(s.closing_balance)}</td>
                 </tr>
             </tfoot>

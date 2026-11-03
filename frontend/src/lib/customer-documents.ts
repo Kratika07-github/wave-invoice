@@ -28,9 +28,9 @@ export type UploadResult = {
 export const DOC_TYPES: { value: DocType; label: string }[] = [
     { value: "msa", label: "MSA" },
     { value: "sow", label: "SOW / Work order" },
-    { value: "po", label: "Purchase order" },
+    { value: "po", label: "Purchase Order" },
     { value: "timesheet", label: "Timesheet" },
-    { value: "rate_card", label: "Rate card" },
+    { value: "rate_card", label: "Rate Card" },
     { value: "other", label: "Other" },
 ]
 

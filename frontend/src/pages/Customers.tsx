@@ -110,12 +110,12 @@ export default function Customers() {
                     <DialogTrigger asChild>
                         <Button>
                             <Plus className="w-4 h-4 mr-1" />
-                            New customer
+                            New Customer
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>New customer</DialogTitle>
+                            <DialogTitle>New Customer</DialogTitle>
                         </DialogHeader>
                         <form
                             onSubmit={handleSubmit((values) => createCustomer.mutate(values))}
@@ -144,7 +144,7 @@ export default function Customers() {
                                 <Input id="phone" {...register("phone")} />
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="billing_address">Billing address</Label>
+                                <Label htmlFor="billing_address">Billing Address</Label>
                                 <Input id="billing_address" {...register("billing_address")} />
                             </div>
                             {createCustomer.isError && (
@@ -153,7 +153,7 @@ export default function Customers() {
                                 </p>
                             )}
                             <Button type="submit" disabled={isSubmitting || createCustomer.isPending}>
-                                {createCustomer.isPending ? "Creating..." : "Create customer"}
+                                {createCustomer.isPending ? "Creating..." : "Create Customer"}
                             </Button>
                         </form>
                     </DialogContent>

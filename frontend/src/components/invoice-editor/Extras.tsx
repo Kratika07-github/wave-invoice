@@ -59,7 +59,7 @@ export function TagsInput({ tags, onChange }: { tags: string[]; onChange: (t: st
                         add(text)
                         setText("")
                     }}
-                    placeholder={tags.length ? "" : "Search or add a new tag"}
+                    placeholder={tags.length ? "" : "Search Or Add A New Tag"}
                     className="min-w-40 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400 placeholder:italic"
                 />
             </div>

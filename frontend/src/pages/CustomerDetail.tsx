@@ -47,7 +47,7 @@ export default function CustomerDetail() {
         <div className="mx-auto max-w-5xl pb-16">
             <Link to="/sales/customers" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
                 <ArrowLeft className="size-4" />
-                Back to customers
+                Back To Customers
             </Link>
 
             <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
@@ -56,7 +56,7 @@ export default function CustomerDetail() {
                     {contact && <p className="mt-1 text-slate-600">{contact}</p>}
                 </div>
                 <Button onClick={() => navigate(`/sales/invoices/new?customer=${c.id}`)}>
-                    <Plus /> New invoice
+                    <Plus /> New Invoice
                 </Button>
             </div>
 
@@ -148,11 +148,11 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
 
     if (!editing) {
         const rows: [string, string | null | undefined][] = [
-            ["Contact name", customer.name],
+            ["Contact Name", customer.name],
             ["Company", customer.company],
             ["Email", customer.email],
             ["Phone", customer.phone],
-            ["Billing address", customer.billing_address],
+            ["Billing Address", customer.billing_address],
         ]
         return (
             <div className="max-w-2xl">
@@ -166,7 +166,7 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
                 </dl>
                 <div className="mt-6 flex flex-wrap justify-between gap-3">
                     <Button variant="outline" onClick={() => setEditing(true)}>
-                        <Pencil /> Edit details
+                        <Pencil /> Edit Details
                     </Button>
                     <Button
                         variant="outline"
@@ -176,7 +176,7 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
                             remove.mutate()
                         }
                     >
-                        <Trash2 /> Delete customer
+                        <Trash2 /> Delete Customer
                     </Button>
                 </div>
             </div>
@@ -193,7 +193,7 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
             }}
         >
             <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="c-name" label="Contact name *">
+                <Field id="c-name" label="Contact Name *">
                     <Input id="c-name" value={form.name} onChange={set("name")} />
                 </Field>
                 <Field id="c-company" label="Company">
@@ -206,7 +206,7 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
                     <Input id="c-phone" value={form.phone} onChange={set("phone")} />
                 </Field>
             </div>
-            <Field id="c-address" label="Billing address">
+            <Field id="c-address" label="Billing Address">
                 <Textarea id="c-address" rows={3} value={form.billing_address} onChange={set("billing_address")} />
             </Field>
             {error && <p className="text-sm text-red-600">{error}</p>}

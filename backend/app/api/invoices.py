@@ -260,7 +260,8 @@ def list_archived_invoices(
     )
     return [
         ArchivedInvoiceOut(
-            id=inv.id, invoice_number=inv.invoice_number, status=inv.status, customer_name=company or name or "",
+            id=inv.id, invoice_number=inv.invoice_number, status=inv.status, customer_id=inv.customer_id,
+            customer_name=company or name or "",
             issue_date=inv.issue_date, total=inv.total, currency=inv.currency, deleted_at=inv.deleted_at,
             made_by_ai=bool((inv.fill_source or {}).get("ai")),
         )
@@ -369,6 +370,7 @@ def delete_invoice(
         {Estimate.converted_invoice_id: None}, synchronize_session=False
     )
     invoice.deleted_at = datetime.now(timezone.utc)
+    invoice.restored_at = None
     db.commit()
 
 
@@ -434,6 +436,7 @@ def restore_invoice(
                     f"{other.invoice_number} already bills these hours, so {invoice.invoice_number} can't be restored "
                     f"(it would bill them twice). Delete or cancel {other.invoice_number} first."))
         invoice.deleted_at = None
+        invoice.restored_at = datetime.now(timezone.utc)
         db.commit()
     return _get_invoice_or_404(db, business.id, invoice_id)
 

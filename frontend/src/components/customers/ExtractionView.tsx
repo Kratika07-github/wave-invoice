@@ -13,17 +13,17 @@ const FREQ: Record<string, string> = {
     biweekly: "Every 2 weeks",
     semi_monthly: "Twice a month",
     monthly: "Monthly",
-    milestone: "Per milestone",
+    milestone: "Per Milestone",
     other: "Other",
 }
 const SPLIT: Record<string, string> = {
-    consultant: "One invoice per consultant",
-    po: "One invoice per PO",
-    none: "One combined invoice",
+    consultant: "One Invoice Per Consultant",
+    po: "One Invoice Per PO",
+    none: "One Combined Invoice",
 }
 
 /** The values AI pulled out of one document. Only low-confidence values are
- *  marked ("Review it once"); where each value came from is not shown. */
+ *  marked ("Review It Once"); where each value came from is not shown. */
 export function ExtractionView({ extraction }: { extraction: Extraction }) {
     const v = (extraction.values ?? {}) as Record<string, unknown>
     const review = new Set(extraction.review_fields)
@@ -44,18 +44,18 @@ export function ExtractionView({ extraction }: { extraction: Extraction }) {
         ["bill_to.email", "Bill-to email", bill.email],
         ["bill_to.tax_id", "Tax ID", bill.tax_id],
         ["vendor.name", "Vendor", (v.vendor as Row | undefined)?.name],
-        ["agreement_date", "Agreement date", date(v.agreement_date)],
-        ["valid_from", "Valid from", date(v.valid_from)],
-        ["valid_to", "Valid to", date(v.valid_to)],
-        ["po_number", "PO number", v.po_number as string],
+        ["agreement_date", "Agreement Date", date(v.agreement_date)],
+        ["valid_from", "Valid From", date(v.valid_from)],
+        ["valid_to", "Valid To", date(v.valid_to)],
+        ["po_number", "PO Number", v.po_number as string],
         ["currency", "Currency", v.currency as string],
-        ["payment_terms_days", "Payment terms", v.payment_terms_days !== undefined ? `Net ${v.payment_terms_days} days` : undefined],
+        ["payment_terms_days", "Payment Terms", v.payment_terms_days !== undefined ? `Net ${v.payment_terms_days} days` : undefined],
         ["invoicing.frequency", "Invoicing", inv.frequency ? FREQ[String(inv.frequency)] ?? String(inv.frequency) : undefined],
-        ["invoicing.separate_invoice_per", "Invoice split", inv.separate_invoice_per ? SPLIT[String(inv.separate_invoice_per)] : undefined],
-        ["invoicing.send_to_email", "Send invoices to", inv.send_to_email],
-        ["invoicing.requirements", "Invoice requirements", inv.requirements],
-        ["tax.rate_percent", "Tax rate", tax.rate_percent !== undefined ? `${tax.rate_percent}%` : undefined],
-        ["tax.note", "Tax note", tax.note],
+        ["invoicing.separate_invoice_per", "Invoice Split", inv.separate_invoice_per ? SPLIT[String(inv.separate_invoice_per)] : undefined],
+        ["invoicing.send_to_email", "Send Invoices To", inv.send_to_email],
+        ["invoicing.requirements", "Invoice Requirements", inv.requirements],
+        ["tax.rate_percent", "Tax Rate", tax.rate_percent !== undefined ? `${tax.rate_percent}%` : undefined],
+        ["tax.note", "Tax Note", tax.note],
     ]
     const shown = facts.filter(([, , value]) => value !== undefined && value !== null && value !== "")
 
@@ -200,7 +200,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     )
 }
 
-/** A value, plus the "Review it once" hint when its confidence is low. */
+/** A value, plus the "Review It Once" hint when its confidence is low. */
 export function Value({ flagged, children }: { flagged: boolean; children: ReactNode }) {
     const empty = children === undefined || children === null || children === ""
     return (
@@ -209,7 +209,7 @@ export function Value({ flagged, children }: { flagged: boolean; children: React
             {flagged && (
                 <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700">
                     <TriangleAlert className="size-3.5" />
-                    Review it once
+                    Review It Once
                 </span>
             )}
         </span>

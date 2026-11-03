@@ -154,12 +154,12 @@ export default function ProductsServices() {
                     <DialogTrigger asChild>
                         <Button onClick={openCreateDialog}>
                             <Plus className="w-4 h-4 mr-1" />
-                            New item
+                            New Item
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>{editingItem ? "Edit item" : "New item"}</DialogTitle>
+                            <DialogTitle>{editingItem ? "Edit Item" : "New Item"}</DialogTitle>
                         </DialogHeader>
                         <form
                             onSubmit={handleSubmit((values) => saveItem.mutate(values))}
@@ -177,7 +177,7 @@ export default function ProductsServices() {
                                 <Input id="description" {...register("description")} />
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="default_price">Default price</Label>
+                                <Label htmlFor="default_price">Default Price</Label>
                                 <Input
                                     id="default_price"
                                     type="number"
@@ -189,7 +189,7 @@ export default function ProductsServices() {
                                 )}
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="income_category">Income category</Label>
+                                <Label htmlFor="income_category">Income Category</Label>
                                 <Input id="income_category" {...register("income_category")} />
                             </div>
                             {saveItem.isError && (
@@ -201,8 +201,8 @@ export default function ProductsServices() {
                                 {saveItem.isPending
                                     ? "Saving..."
                                     : editingItem
-                                        ? "Save changes"
-                                        : "Create item"}
+                                        ? "Save Changes"
+                                        : "Create Item"}
                             </Button>
                         </form>
                     </DialogContent>
@@ -225,7 +225,7 @@ export default function ProductsServices() {
                             <TableHead>Name</TableHead>
                             <TableHead>Description</TableHead>
                             <TableHead>Category</TableHead>
-                            <TableHead className="text-right">Default price</TableHead>
+                            <TableHead className="text-right">Default Price</TableHead>
                             <TableHead className="w-20" />
                         </TableRow>
                     </TableHeader>

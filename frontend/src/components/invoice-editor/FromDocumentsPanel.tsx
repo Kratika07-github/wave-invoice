@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 const STATUS_TEXT: Record<string, string> = {
     processing: "Reading…",
     extracting: "Extracting…",
-    text_ready: "Not extracted",
+    text_ready: "Not Extracted",
     scanned: "Scanned — couldn't read",
     failed: "Failed",
 }
@@ -118,7 +118,7 @@ export function FromDocumentsPanel({
         return (
             <Box>
                 <p className="text-slate-700">
-                    First choose the customer in the <span className="font-semibold">Bill to</span> box below. Their documents will show up
+                    First choose the customer in the <span className="font-semibold">Bill To</span> box below. Their documents will show up
                     here.
                 </p>
             </Box>
@@ -149,14 +149,14 @@ export function FromDocumentsPanel({
                         className="inline-flex items-center gap-1.5 font-semibold text-amber-900 underline-offset-2 hover:underline"
                     >
                         <RefreshCw className={cn("size-4", refill.isPending && "animate-spin")} />
-                        Refill unchanged fields
+                        Refill Unchanged Fields
                     </button>
                 </div>
             )}
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-slate-900">
-                    Documents for {customerName ?? "this customer"}
+                    Documents For {customerName ?? "this customer"}
                     {docs.length > 0 && <span className="ml-1 font-normal text-slate-500">({docs.length})</span>}
                 </p>
                 <button
@@ -314,7 +314,7 @@ export function FromDocumentsPanel({
                                             <span className="font-semibold text-blue-800">In the form below</span>
                                         ) : (
                                             <button type="button" onClick={() => onFill(result, p)} className="font-semibold text-blue-700 hover:underline">
-                                                Fill this invoice
+                                                Fill This Invoice
                                             </button>
                                         )}
                                     </li>

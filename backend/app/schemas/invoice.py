@@ -201,6 +201,7 @@ class InvoiceOut(BaseModel):
     fill_source: dict | None = None
     line_items: list[InvoiceLineItemOut] = []
     created_at: datetime | None = None
+    restored_at: datetime | None = None
 
     @field_validator("column_settings", mode="before")
     @classmethod
@@ -234,6 +235,7 @@ class ArchivedInvoiceOut(BaseModel):
     id: uuid.UUID
     invoice_number: str
     status: InvoiceStatus
+    customer_id: uuid.UUID
     customer_name: str
     issue_date: date
     total: Decimal

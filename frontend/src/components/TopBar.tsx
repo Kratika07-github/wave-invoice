@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Bell, BookOpen, ChevronDown, LogOut } from "lucide-react"
@@ -13,6 +14,7 @@ import { apiGet } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import { useBusiness } from "@/lib/business-context"
 import { APP_NAME } from "@/lib/config"
+import { ConfirmDialog, ConfirmNote } from "@/components/ConfirmDialog"
 
 type Notification = { id: string; event: string; message: string; created_at: string; invoice_id: string | null }
 
@@ -79,8 +81,17 @@ function UserMenu() {
     const { business } = useBusiness()
     const navigate = useNavigate()
     const displayName = user?.full_name || user?.email?.split("@")[0] || "Account"
+    const initials =
+        displayName
+            .split(/[\s._-]+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]!.toUpperCase())
+            .join("") || "?"
+    const [confirmOpen, setConfirmOpen] = useState(false)
 
     return (
+        <>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
@@ -103,17 +114,42 @@ function UserMenu() {
                 <DropdownMenuLabel className="text-xs font-normal text-slate-500">Business</DropdownMenuLabel>
                 <div className="px-2 pb-2 text-sm font-medium text-slate-800">{business?.name ?? "—"}</div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    onSelect={() => {
-                        logout()
-                        navigate("/login", { replace: true })
-                    }}
-                >
+                <DropdownMenuItem onSelect={() => setTimeout(() => setConfirmOpen(true), 0)}>
                     <LogOut className="size-4" />
-                    Sign out
+                    Sign Out
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+        <ConfirmDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            header={
+                <div className="flex items-center gap-3.5 bg-gradient-to-br from-blue-900 to-blue-600 px-6 py-5 text-white sm:px-7">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-bold">{initials}</span>
+                    <div className="min-w-0">
+                        <div className="truncate font-semibold">{displayName}</div>
+                        <div className="truncate text-sm text-white/85">{user?.email}</div>
+                    </div>
+                </div>
+            }
+            title={`Sign Out Of ${APP_NAME}?`}
+            cancelLabel="Stay Signed In"
+            confirmLabel="Sign Out"
+            confirmIcon={<LogOut />}
+            onConfirm={() => {
+                logout()
+                navigate("/login", { replace: true })
+            }}
+        >
+            {business?.name && (
+                <ConfirmNote>
+                    <span className="block text-xs text-slate-500">Business</span>
+                    <span className="font-semibold">{business.name}</span>
+                </ConfirmNote>
+            )}
+            <p className="mt-3.5 text-sm text-slate-500">You'll need your email and password to sign in again.</p>
+        </ConfirmDialog>
+        </>
     )
 }
 

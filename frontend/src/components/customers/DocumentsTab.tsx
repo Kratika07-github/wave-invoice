@@ -220,7 +220,7 @@ export function DocumentsTab({ businessId, customerId }: { businessId: string; c
                                     </td>
                                     <td className="py-2 pr-3">
                                         <Select value={d.doc_type} onValueChange={(v) => changeType.mutate({ id: d.id, doc_type: v as DocType })}>
-                                            <SelectTrigger className="h-8 w-40" aria-label="Document type">
+                                            <SelectTrigger className="h-8 w-40" aria-label="Document Type">
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -249,12 +249,12 @@ export function DocumentsTab({ businessId, customerId }: { businessId: string; c
                                                 </IconButton>
                                             )}
                                             {(d.status === "text_ready" || d.status === "extracted") && (
-                                                <IconButton label="View details" onClick={() => setViewing(d)}>
+                                                <IconButton label="View Details" onClick={() => setViewing(d)}>
                                                     <Eye />
                                                 </IconButton>
                                             )}
                                             {d.status === "failed" && (
-                                                <IconButton label="Try again" onClick={() => reprocess.mutate(d.id)}>
+                                                <IconButton label="Try Again" onClick={() => reprocess.mutate(d.id)}>
                                                     <RotateCw />
                                                 </IconButton>
                                             )}
@@ -298,8 +298,8 @@ export function DocumentsTab({ businessId, customerId }: { businessId: string; c
 
 const STATUS: Record<DocStatus, { label: string; className: string; icon: typeof CircleCheck; spin?: boolean }> = {
     processing: { label: "Reading…", className: "bg-blue-50 text-blue-800", icon: LoaderCircle, spin: true },
-    text_ready: { label: "Text ready", className: "bg-green-50 text-green-800", icon: CircleCheck },
-    scanned: { label: "Scanned — fill manually", className: "bg-amber-50 text-amber-800", icon: ScanLine },
+    text_ready: { label: "Text Ready", className: "bg-green-50 text-green-800", icon: CircleCheck },
+    scanned: { label: "Scanned — Fill Manually", className: "bg-amber-50 text-amber-800", icon: ScanLine },
     failed: { label: "Failed", className: "bg-red-50 text-red-700", icon: CircleAlert },
     extracting: { label: "Extracting…", className: "bg-blue-50 text-blue-800", icon: LoaderCircle, spin: true },
     extracted: { label: "Extracted", className: "bg-green-50 text-green-800", icon: CircleCheck },
@@ -409,14 +409,14 @@ function DocumentDialog({
                 <div role="tablist" className="flex gap-5 border-b border-slate-200 text-sm">
                     {hasExtraction && (
                         <DialogTab active={tab === "values"} onClick={() => setTab("values")}>
-                            Extracted details
+                            Extracted Details
                             {reviewCount > 0 && (
                                 <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">{reviewCount}</span>
                             )}
                         </DialogTab>
                     )}
                     <DialogTab active={tab === "text"} onClick={() => setTab("text")}>
-                        Document text
+                        Document Text
                     </DialogTab>
                 </div>
 

@@ -1,16 +1,17 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bot, ChevronDown, RefreshCw, Search } from "lucide-react"
+import { Archive, Bot, ChevronDown, RefreshCw, Search } from "lucide-react"
 import { api, apiDownload, apiGet } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { formatDate } from "@/lib/format"
 import { formatCurrency } from "@/lib/currency"
 import type { FillSnapshot } from "@/lib/invoice-fill"
 import { isAwaitingApproval } from "@/components/invoices/AiApproval"
-import { ArchivedInvoices, archivedKey, useArchivedInvoices } from "@/components/invoices/ArchivedInvoices"
+import { ArchivedInvoices, archivedKey, dateRange, matchesArchived, useArchivedInvoices } from "@/components/invoices/ArchivedInvoices"
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "@/components/StatusBadge"
+import { ConfirmDialog, ConfirmNote, InvoiceSummaryCard } from "@/components/ConfirmDialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -37,6 +38,9 @@ type Invoice = {
     amount_due: string
     currency?: string
     fill_source?: FillSnapshot | null
+    po_number?: string | null
+    restored_at?: string | null
+    line_items?: { name?: string | null }[]
 }
 
 type Customer = { id: string; name: string; company?: string | null }
@@ -50,7 +54,7 @@ type Summary = {
     currency: string
 }
 
-type Tab = "unpaid" | "draft" | "all" | "ai" | "archive"
+type Tab = "unpaid" | "draft" | "all" | "ai" | "restored" | "archive"
 
 const OPEN_STATUSES = ["sent", "viewed", "partially_paid", "overdue"]
 
@@ -58,7 +62,7 @@ const STATUS_OPTIONS = [
     { value: "draft", label: "Draft" },
     { value: "sent", label: "Sent" },
     { value: "viewed", label: "Viewed" },
-    { value: "partially_paid", label: "Partially paid" },
+    { value: "partially_paid", label: "Partially Paid" },
     { value: "overdue", label: "Overdue" },
     { value: "paid", label: "Paid" },
     { value: "cancelled", label: "Cancelled" },
@@ -80,6 +84,26 @@ function displayStatus(inv: Invoice, today: string): string {
 
 function isUnpaid(inv: Invoice): boolean {
     return OPEN_STATUSES.includes(inv.status) && parseFloat(inv.amount_due) > 0
+}
+
+/** Search box: invoice number, customer, PO number, consultant (line) names or amount. */
+function matchesSearch(inv: Invoice, q: string, customer: string): boolean {
+    const plain = (s: string) => s.toLowerCase().replace(/[\s,$₹#-]/g, "")
+    const needle = plain(q)
+    if (!needle) return true
+    const hay = [
+        inv.invoice_number,
+        customer,
+        inv.po_number ?? "",
+        ...(inv.line_items ?? []).map((l) => l.name ?? ""),
+        inv.total,
+        String(Number(inv.total)),
+    ]
+    return hay.some((h) => plain(String(h)).includes(needle))
+}
+
+function tabName(tab: Tab): string {
+    return { unpaid: "Unpaid", draft: "Draft", all: "All Invoices", ai: "the AI list", restored: "Restored", archive: "Archive" }[tab]
 }
 
 function daysBetween(fromISO: string, toISO: string): number {
@@ -114,12 +138,22 @@ export default function Invoices() {
     const navigate = useNavigate()
     const today = todayISO()
 
-    const [tab, setTab] = useState<Tab>("unpaid")
+    const [selTab, setTab] = useState<Tab>("unpaid")
     const [customerId, setCustomerId] = useState("all")
     const [status, setStatus] = useState("all")
     const [from, setFrom] = useState("")
     const [to, setTo] = useState("")
     const [search, setSearch] = useState("")
+    // A tab you click yourself stays open until a filter box changes; then the
+    // page goes back to opening the tab that has matches.
+    const filterKey = JSON.stringify([customerId, status, from, to, search])
+    const [pickedFor, setPickedFor] = useState<string | null>(null)
+    const tabPicked = pickedFor === filterKey
+    const pickTab = (t: Tab) => {
+        setTab(t)
+        setPickedFor(filterKey)
+    }
+    const [toArchive, setToArchive] = useState<Invoice | null>(null)
 
     const invoicesQuery = useQuery({
         queryKey: ["invoices", business?.id],
@@ -161,25 +195,47 @@ export default function Invoices() {
 
     const activeFilters = [customerId !== "all", status !== "all", !!from || !!to, !!search.trim()].filter(Boolean).length
 
+    // Filters apply as soon as a box changes. The search box matches the
+    // invoice number, customer, PO number, consultant (line) names and amount.
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase()
+        const [lo, hi] = dateRange(from, to)
         return (invoicesQuery.data ?? []).filter((inv) => {
             if (customerId !== "all" && inv.customer_id !== customerId) return false
             if (status !== "all" && displayStatus(inv, today) !== status) return false
-            if (from && inv.issue_date < from) return false
-            if (to && inv.issue_date > to) return false
-            if (q && !inv.invoice_number.toLowerCase().includes(q)) return false
+            if (lo && inv.issue_date < lo) return false
+            if (hi && inv.issue_date > hi) return false
+            if (q && !matchesSearch(inv, q, customerName(inv.customer_id))) return false
             return true
         })
-    }, [invoicesQuery.data, customerId, status, from, to, search, today])
+    }, [invoicesQuery.data, customerId, status, from, to, search, today, customerName])
 
-    // AI-made invoices waiting for approval aren't real invoices yet: they only
-    // show under the AI line, never in Unpaid / Draft / All invoices.
+    // AI-made invoices waiting for approval are drafts: they show in Draft and
+    // All invoices (marked "To Approve"), and on their own under the AI line.
     const aiWaiting = filtered.filter(isAwaitingApproval)
     const aiCount = (invoicesQuery.data ?? []).filter(isAwaitingApproval).length
-    const regular = filtered.filter((i) => !isAwaitingApproval(i))
-    const unpaid = regular.filter(isUnpaid).sort((a, b) => a.due_date.localeCompare(b.due_date))
-    const drafts = regular.filter((i) => i.status === "draft")
+    const unpaid = filtered.filter((i) => !isAwaitingApproval(i) && isUnpaid(i)).sort((a, b) => a.due_date.localeCompare(b.due_date))
+    const drafts = filtered.filter((i) => i.status === "draft")
+    // Brought back from the Archive; they are in their usual tab too.
+    const restored = filtered
+        .filter((i) => !!i.restored_at)
+        .sort((a, b) => (b.restored_at ?? "").localeCompare(a.restored_at ?? ""))
+    // Open the tab where the invoices are, instead of an empty one: stay on the
+    // current tab while it has rows, otherwise Unpaid, then Draft, then All.
+    // Worked out while drawing, so the empty tab never flashes first.
+    const tabCounts: Record<string, number> = { unpaid: unpaid.length, draft: drafts.length, all: filtered.length, restored: restored.length }
+    const autoTab: Tab | null =
+        tabPicked || selTab === "archive" || selTab === "ai" || !invoicesQuery.data || filtered.length === 0 || (tabCounts[selTab] ?? 0) > 0
+            ? null
+            : unpaid.length > 0
+              ? "unpaid"
+              : drafts.length > 0
+                ? "draft"
+                : "all"
+    const tab: Tab = autoTab ?? selTab
+    useEffect(() => {
+        if (autoTab && autoTab !== selTab) setTab(autoTab) // remember it, so it stays put
+    }, [autoTab, selTab])
     const byNewest = (a: Invoice, b: Invoice) =>
         b.issue_date.localeCompare(a.issue_date) || b.invoice_number.localeCompare(a.invoice_number)
     const rows =
@@ -189,10 +245,19 @@ export default function Invoices() {
               ? unpaid
               : tab === "draft"
                 ? [...drafts].sort(byNewest)
-                : [...regular].sort(byNewest)
+                : tab === "restored"
+                  ? restored
+                  : [...filtered].sort(byNewest)
+    const tabTotals: [Tab, string, number][] = [
+        ["unpaid", "Unpaid", unpaid.length],
+        ["draft", "Draft", drafts.length],
+        ["all", "All Invoices", filtered.length],
+        ["restored", "Restored", restored.length],
+    ]
 
     const archivedQuery = useArchivedInvoices(business?.id)
-    const archivedCount = archivedQuery.data?.length ?? 0
+    // With filters on, the Archive count shows matches too, like the other tabs.
+    const archivedCount = (archivedQuery.data ?? []).filter((a) => matchesArchived(a, { customerId, status, from, to, search })).length
     const refresh = () => {
         queryClient.invalidateQueries({ queryKey: ["invoices", business?.id] })
         queryClient.invalidateQueries({ queryKey: ["invoice-summary", business?.id] })
@@ -253,7 +318,7 @@ export default function Invoices() {
                     to="/sales/invoices/new"
                     className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
                 >
-                    Create an invoice
+                    Create An Invoice
                 </Link>
             </div>
 
@@ -273,7 +338,7 @@ export default function Invoices() {
                 active filters
                 {activeFilters > 0 && (
                     <button type="button" onClick={clearFilters} className="ml-2 font-medium text-blue-700 hover:underline">
-                        Clear filters
+                        Clear Filters
                     </button>
                 )}
             </div>
@@ -281,10 +346,20 @@ export default function Invoices() {
                 <FilterSelect
                     value={customerId}
                     onChange={setCustomerId}
-                    allLabel="All customers"
+                    allLabel="All Customers"
                     options={(customersQuery.data ?? []).map((c) => ({ value: c.id, label: c.company || c.name }))}
                 />
-                <FilterSelect value={status} onChange={setStatus} allLabel="All statuses" options={STATUS_OPTIONS} />
+                <FilterSelect
+                    value={status}
+                    onChange={(v) => {
+                        setStatus(v)
+                        // Open the tab that holds this status: Draft -> Draft, Sent/Overdue/... -> Unpaid,
+                        // Paid/Cancelled -> All Invoices. (Archive keeps its own list.)
+                        if (v !== "all" && tab !== "archive") setTab(v === "draft" ? "draft" : OPEN_STATUSES.includes(v) ? "unpaid" : "all")
+                    }}
+                    allLabel="All Statuses"
+                    options={STATUS_OPTIONS}
+                />
                 <div className="flex h-11 overflow-hidden rounded-lg border border-slate-300 bg-white">
                     <DateField value={from} onChange={setFrom} placeholder="From" max={to || undefined} />
                     <div className="w-px bg-slate-300" />
@@ -294,8 +369,9 @@ export default function Invoices() {
                     <input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Enter invoice #"
-                        aria-label="Search by invoice number"
+                        placeholder="Search Invoices"
+                        title="Search by invoice #, customer, consultant, PO number or amount"
+                        aria-label="Search Invoices"
                         className="min-w-0 flex-1 px-3 text-base outline-none placeholder:text-slate-400 placeholder:italic"
                     />
                     <span className="flex w-11 items-center justify-center bg-slate-100 text-slate-600">
@@ -308,14 +384,14 @@ export default function Invoices() {
             <div className="relative my-8 flex justify-center">
                 <div className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
                 <div role="tablist" className="relative flex max-w-full overflow-x-auto rounded-xl bg-blue-50 p-1">
-                    <TabButton active={tab === "unpaid"} onClick={() => setTab("unpaid")} label="Unpaid" count={unpaid.length} />
-                    <TabButton active={tab === "draft"} onClick={() => setTab("draft")} label="Draft" count={drafts.length} />
-                    <TabButton active={tab === "all"} onClick={() => setTab("all")} label="All invoices" />
+                    {tabTotals.map(([key, label, count]) => (
+                        <TabButton key={key} active={tab === key} onClick={() => pickTab(key)} label={label} count={count} />
+                    ))}
                     <TabButton
                         active={tab === "archive"}
-                        onClick={() => setTab("archive")}
+                        onClick={() => pickTab("archive")}
                         label="Archive"
-                        count={archivedCount > 0 ? archivedCount : undefined}
+                        count={archivedCount > 0 || activeFilters > 0 ? archivedCount : undefined}
                     />
                 </div>
             </div>
@@ -323,7 +399,7 @@ export default function Invoices() {
             {(aiCount > 0 || tab === "ai") && (
                 <button
                     type="button"
-                    onClick={() => setTab(tab === "ai" ? "unpaid" : "ai")}
+                    onClick={() => (tab === "ai" ? (setTab("unpaid"), setPickedFor(null)) : pickTab("ai"))}
                     aria-pressed={tab === "ai"}
                     className={cn(
                         "-mt-4 mb-6 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
@@ -338,7 +414,13 @@ export default function Invoices() {
                 </button>
             )}
 
-            {tab === "archive" && business && <ArchivedInvoices businessId={business.id} />}
+            {tab === "archive" && business && (
+                <ArchivedInvoices
+                    businessId={business.id}
+                    filters={{ customerId, status, from, to, search }}
+                    onClearFilters={clearFilters}
+                />
+            )}
 
             {tab !== "archive" && invoicesQuery.isLoading && <div className="h-48 animate-pulse rounded-lg bg-slate-100" />}
             {tab !== "archive" && invoicesQuery.isError && <p className="text-center text-red-600">Failed to load invoices.</p>}
@@ -351,7 +433,7 @@ export default function Invoices() {
                         to="/sales/invoices/new"
                         className="rounded-full border-2 border-blue-600 px-6 py-2.5 font-semibold text-blue-700 hover:bg-blue-50"
                     >
-                        Create your first invoice
+                        Create Your First Invoice
                     </Link>
                 </div>
             )}
@@ -360,11 +442,19 @@ export default function Invoices() {
                 <div className="py-12 text-center text-slate-600">
                     {activeFilters > 0 ? (
                         <>
-                            No invoices match these filters.{" "}
-                            <button type="button" onClick={clearFilters} className="font-medium text-blue-700 hover:underline">
-                                Clear filters
-                            </button>
+                            No invoices {tab === "all" ? "" : `on ${tabName(tab)} `}match these filters.{" "}
+                            {tab !== "all" && filtered.length > 0 ? (
+                                <button type="button" onClick={() => pickTab("all")} className="font-medium text-blue-700 hover:underline">
+                                    Show {filtered.length} {filtered.length === 1 ? "match" : "matches"} in All invoices
+                                </button>
+                            ) : (
+                                <button type="button" onClick={clearFilters} className="font-medium text-blue-700 hover:underline">
+                                    Clear Filters
+                                </button>
+                            )}
                         </>
+                    ) : tab === "restored" ? (
+                        "Nothing restored yet. Invoices you restore from the Archive show here (and in their usual tab)."
                     ) : tab === "unpaid" ? (
                         "Nothing unpaid. Every sent invoice has been paid."
                     ) : tab === "ai" ? (
@@ -388,7 +478,8 @@ export default function Invoices() {
                                 <th className="py-3 pr-3 font-semibold">Number</th>
                                 <th className="py-3 pr-3 font-semibold">Customer</th>
                                 {tab !== "unpaid" && <th className="py-3 pr-3 text-right font-semibold">Total</th>}
-                                {tab !== "draft" && tab !== "ai" && <th className="py-3 pr-3 text-right font-semibold">Amount due</th>}
+                                {tab !== "draft" && tab !== "ai" && <th className="py-3 pr-3 text-right font-semibold">Amount Due</th>}
+                                {tab === "restored" && <th className="py-3 pr-3 font-semibold">Restored</th>}
                                 <th className="py-3 text-right font-semibold">Actions</th>
                             </tr>
                         </thead>
@@ -403,9 +494,9 @@ export default function Invoices() {
                                         className="cursor-pointer border-b border-slate-200 hover:bg-slate-50"
                                     >
                                         <td className="py-3.5 pr-3">
-                                            {tab === "ai" ? (
+                                            {isAwaitingApproval(inv) ? (
                                                 <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-blue-800">
-                                                    To approve
+                                                    To Approve
                                                 </span>
                                             ) : (
                                                 <StatusBadge status={shown} />
@@ -427,6 +518,11 @@ export default function Invoices() {
                                         {tab !== "draft" && tab !== "ai" && (
                                             <td className="py-3.5 pr-3 text-right font-medium tabular-nums">{formatCurrency(inv.amount_due, inv.currency ?? "INR")}</td>
                                         )}
+                                        {tab === "restored" && (
+                                            <td className="py-3.5 pr-3 whitespace-nowrap text-slate-700">
+                                                {inv.restored_at ? formatDate(inv.restored_at) : ""}
+                                            </td>
+                                        )}
                                         <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
                                             <RowActions
                                                 invoice={inv}
@@ -434,16 +530,7 @@ export default function Invoices() {
                                                 onRecordPayment={() => navigate(`/sales/invoices/${inv.id}?pay=1`)}
                                                 onPdf={() => downloadPdf(inv)}
                                                 onDuplicate={() => duplicate.mutate(inv.id)}
-                                                onDelete={() => {
-                                                    const what = inv.status === "draft" ? "draft" : "invoice"
-                                                    if (
-                                                        window.confirm(
-                                                            `Delete ${what} ${inv.invoice_number}? It moves to the Archive, where you can restore it or delete it permanently.`
-                                                        )
-                                                    ) {
-                                                        remove.mutate(inv.id)
-                                                    }
-                                                }}
+                                                onDelete={() => setTimeout(() => setToArchive(inv), 0)}
                                             />
                                         </td>
                                     </tr>
@@ -453,8 +540,35 @@ export default function Invoices() {
                     </table>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={!!toArchive}
+                onOpenChange={(o) => !o && setToArchive(null)}
+                icon={<Archive />}
+                title="Move To Archive?"
+                cancelLabel="Keep Invoice"
+                confirmLabel="Move To Archive"
+                onConfirm={() => toArchive && remove.mutate(toArchive.id)}
+            >
+                {toArchive && (
+                    <InvoiceSummaryCard
+                        number={toArchive.invoice_number}
+                        customer={customerName(toArchive.customer_id)}
+                        amount={formatCurrency(toArchive.total, toArchive.currency ?? "INR")}
+                        sub={`${statusText(displayStatus(toArchive, today))} · ${formatDate(toArchive.issue_date)}`}
+                    />
+                )}
+                <ConfirmNote>
+                    It won't count in totals or reminders. Restore it anytime from <b>Archive</b>.
+                </ConfirmNote>
+            </ConfirmDialog>
         </div>
     )
+}
+
+function statusText(s: string): string {
+    const t = s.replace(/_/g, " ")
+    return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
 // ---------------------------------------------------------------------------
@@ -490,12 +604,12 @@ function SummaryStrip({
                     {money(summary?.overdue)}
                 </Stat>
                 <Stat
-                    label="Due within next 30 days"
+                    label="Due Within Next 30 Days"
                     hint={summary ? `${summary.due_next_30_days_count} invoice${summary.due_next_30_days_count === 1 ? "" : "s"}` : undefined}
                 >
                     {money(summary?.due_next_30_days)}
                 </Stat>
-                <Stat label="Average time to get paid" hint="Invoices paid in the last 12 months">
+                <Stat label="Average Time To Get Paid" hint="Invoices paid in the last 12 months">
                     {loading || !summary ? (
                         <span className="text-slate-300">—</span>
                     ) : (
@@ -505,7 +619,7 @@ function SummaryStrip({
                         </>
                     )}
                 </Stat>
-                <Stat label="Upcoming payout" align="end">
+                <Stat label="Upcoming Payout" align="end">
                     <span
                         className="cursor-help border-b-2 border-dotted border-slate-500"
                         title="Payouts appear here once online payments are turned on."
@@ -531,7 +645,7 @@ function SummaryStrip({
                     </span>
                     Invoices get paid faster with online payments.
                     <span className="font-semibold text-blue-700" title="Online payments are coming soon">
-                        Turn on Payments <span className="text-xs font-normal text-slate-500">(coming soon)</span>
+                        Turn On Payments <span className="text-xs font-normal text-slate-500">(coming soon)</span>
                     </span>
                 </div>
             </div>
@@ -661,7 +775,7 @@ function RowActions({
     // Sent / cancelled invoices can be deleted too while no payment is recorded.
     const canDelete = isDraft || (Number(invoice.amount_paid || 0) === 0 && !["paid", "partially_paid"].includes(invoice.status))
     const primary = unpaid
-        ? { label: "Record a payment", run: onRecordPayment }
+        ? { label: "Record A Payment", run: onRecordPayment }
         : { label: isDraft ? "Review" : "View", run: onView }
 
     return (
@@ -671,13 +785,13 @@ function RowActions({
             </button>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <button type="button" aria-label="More actions" className="border-l border-blue-600 px-2 hover:bg-blue-50">
+                    <button type="button" aria-label="More Actions" className="border-l border-blue-600 px-2 hover:bg-blue-50">
                         <ChevronDown className="size-4" />
                     </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem onSelect={onView}>View</DropdownMenuItem>
-                    {unpaid && <DropdownMenuItem onSelect={onRecordPayment}>Record a payment</DropdownMenuItem>}
+                    {unpaid && <DropdownMenuItem onSelect={onRecordPayment}>Record A Payment</DropdownMenuItem>}
                     <DropdownMenuItem onSelect={onPdf}>Download PDF</DropdownMenuItem>
                     <DropdownMenuItem onSelect={onDuplicate}>Duplicate</DropdownMenuItem>
                     {canDelete && (

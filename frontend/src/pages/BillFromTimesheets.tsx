@@ -118,7 +118,7 @@ export default function BillFromTimesheets() {
     const aiOn = aiQ.data?.enabled === true
     const aiKnown = aiQ.isSuccess || aiQ.isError
     // Invoices are made only by AI billing now: this page just reads timesheets.
-    // (true brings back the old "Check the invoices" step.)
+    // (true brings back the old "Check The Invoices" step.)
     const SHOW_MANUAL_STEP = false as boolean
     const docsQ = useQuery({
         queryKey: ["billing-run-docs", business?.id, runIds.join(",")],
@@ -243,7 +243,7 @@ export default function BillFromTimesheets() {
 
     return (
         <div className="mx-auto max-w-5xl pb-24">
-            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Bill from timesheets</h1>
+            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Bill From Timesheets</h1>
             <p className="mt-2 max-w-3xl text-slate-600">
                 Drop this month's timesheets for all your customers. Each one is read and matched to its customer through the consultant's PO /
                 SOW. With AI billing on, the invoices are made automatically and wait for your approval on the Invoices page.
@@ -256,7 +256,7 @@ export default function BillFromTimesheets() {
             ) : (
                 <>
                     {/* 1. Timesheets */}
-                    <Step n={1} title="Add timesheets">
+                    <Step n={1} title="Add Timesheets">
                         <div
                             onDragOver={(e) => {
                                 e.preventDefault()
@@ -297,14 +297,14 @@ export default function BillFromTimesheets() {
                                                 {d.original_filename}
                                             </span>
                                             {d.source === "email" && (
-                                                <span className="block truncate text-xs text-slate-500">From email{d.email_from ? ` · ${d.email_from}` : ""}</span>
+                                                <span className="block truncate text-xs text-slate-500">From Email{d.email_from ? ` · ${d.email_from}` : ""}</span>
                                             )}
                                         </span>
                                         <DocState doc={d} customers={customers} onAssign={(cid) => assign.mutate({ id: d.id, customer_id: cid })} />
                                         <button
                                             type="button"
                                             aria-label={`Delete ${d.original_filename}`}
-                                            title="Delete timesheet"
+                                            title="Delete Timesheet"
                                             disabled={remove.isPending}
                                             onClick={() => {
                                                 if (window.confirm(`Delete ${d.original_filename}? Invoices already made from it stay as they are.`)) remove.mutate(d.id)
@@ -340,7 +340,7 @@ export default function BillFromTimesheets() {
                                 <span className="font-semibold text-slate-900">AI billing is off.</span> Timesheets are read and kept here, but no
                                 invoices are made. Turn it on in{" "}
                                 <Link to="/sales/invoices/new" className="font-semibold text-blue-700 hover:underline">
-                                    Create invoice → AI
+                                    Create Invoice → AI
                                 </Link>
                                 .
                             </p>
@@ -349,10 +349,10 @@ export default function BillFromTimesheets() {
 
                     {/* 2. Preview (old manual step, switched off) */}
                     {SHOW_MANUAL_STEP && !aiOn && aiKnown && docs.length > 0 && (
-                        <Step n={2} title="Check the invoices">
+                        <Step n={2} title="Check The Invoices">
                             <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
                                 <label htmlFor="run-date" className="font-semibold text-slate-700">
-                                    Invoice date
+                                    Invoice Date
                                 </label>
                                 <input
                                     id="run-date"
@@ -539,13 +539,13 @@ function DocState({ doc, customers, onAssign }: { doc: RunDoc; customers: Custom
                 {suggested.length > 1 ? "Found at several customers" : "Customer not found"}
             </span>
             <select
-                aria-label="Choose customer"
+                aria-label="Choose Customer"
                 defaultValue=""
                 onChange={(e) => e.target.value && onAssign(e.target.value)}
                 className="h-8 rounded-md border border-amber-300 bg-white px-2 text-sm"
             >
                 <option value="" disabled>
-                    Choose customer…
+                    Choose Customer…
                 </option>
                 {suggested.length > 0 && (
                     <optgroup label="Suggested">
@@ -556,7 +556,7 @@ function DocState({ doc, customers, onAssign }: { doc: RunDoc; customers: Custom
                         ))}
                     </optgroup>
                 )}
-                <optgroup label="All customers">
+                <optgroup label="All Customers">
                     {others.map((c) => (
                         <option key={c.id} value={c.id}>
                             {c.company || c.name}
@@ -599,7 +599,7 @@ function ResultView({ result, onStartOver }: { result: CreateResult; onStartOver
             )}
             {result.failed.length > 0 && (
                 <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                    <p className="mb-1 font-semibold">Not created</p>
+                    <p className="mb-1 font-semibold">Not Created</p>
                     <ul className="list-disc pl-5">
                         {result.failed.map((f) => (
                             <li key={f.title}>
@@ -611,10 +611,10 @@ function ResultView({ result, onStartOver }: { result: CreateResult; onStartOver
             )}
             <div className="mt-5 flex flex-wrap gap-3">
                 <Link to="/sales/invoices" className="rounded-full border-2 border-blue-600 px-5 py-2 font-semibold text-blue-700 hover:bg-blue-50">
-                    Go to invoices
+                    Go To Invoices
                 </Link>
                 <button type="button" onClick={onStartOver} className="rounded-full px-5 py-2 font-semibold text-slate-700 hover:bg-slate-100">
-                    Start a new run
+                    Start A New Run
                 </button>
             </div>
         </section>

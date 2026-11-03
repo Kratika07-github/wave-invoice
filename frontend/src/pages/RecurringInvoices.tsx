@@ -44,7 +44,7 @@ export default function RecurringInvoices() {
         <Button asChild>
           <Link to="/sales/recurring/new">
             <Plus className="w-4 h-4 mr-1" />
-            New recurring invoice
+            New Recurring Invoice
           </Link>
         </Button>
       </div>
@@ -64,8 +64,8 @@ export default function RecurringInvoices() {
             <TableRow>
               <TableHead>Frequency</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Next run</TableHead>
-              <TableHead>Start date</TableHead>
+              <TableHead>Next Run</TableHead>
+              <TableHead>Start Date</TableHead>
               <TableHead className="text-right">Amount</TableHead>
             </TableRow>
           </TableHeader>

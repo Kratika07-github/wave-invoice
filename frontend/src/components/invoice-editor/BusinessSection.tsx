@@ -71,7 +71,7 @@ export function BusinessSection({
                                 onClick={() => setEditOpen(true)}
                                 className="mt-1 font-semibold text-blue-700 hover:underline"
                             >
-                                Edit business info
+                                Edit Business Info
                             </button>
                         </div>
                     </div>
@@ -127,10 +127,10 @@ function LogoBox({ business, version, onChanged }: { business: Business; version
                     />
                     <div className="flex gap-4 text-sm font-semibold">
                         <button type="button" onClick={() => input.current?.click()} className="text-blue-700 hover:underline">
-                            Change logo
+                            Change Logo
                         </button>
                         <button type="button" onClick={remove} className="text-red-600 hover:underline">
-                            Remove logo
+                            Remove Logo
                         </button>
                     </div>
                 </div>
@@ -242,11 +242,11 @@ function EditBusinessDialog({
         <Dialog open={open} onOpenChange={openChange}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Edit business info</DialogTitle>
+                    <DialogTitle>Edit Business Info</DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="biz-name">Business name</Label>
+                        <Label htmlFor="biz-name">Business Name</Label>
                         <Input id="biz-name" value={form.name} onChange={set("name")} />
                     </div>
                     <div className="flex flex-col gap-1.5">
@@ -264,7 +264,7 @@ function EditBusinessDialog({
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="biz-currency">Home currency</Label>
+                        <Label htmlFor="biz-currency">Home Currency</Label>
                         <select
                             id="biz-currency"
                             value={form.currency}

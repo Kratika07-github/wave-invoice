@@ -5,11 +5,13 @@ import { apiGet, apiSend } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { formatCurrency } from "@/lib/currency"
 import { StatusBadge } from "@/components/StatusBadge"
+import { ConfirmDialog, ConfirmNote, InvoiceSummaryCard } from "@/components/ConfirmDialog"
 
 export type ArchivedInvoice = {
     id: string
     invoice_number: string
     status: string
+    customer_id: string
     customer_name: string
     issue_date: string
     total: string
@@ -28,12 +30,57 @@ export function useArchivedInvoices(businessId?: string) {
     })
 }
 
+export type InvoiceFilters = { customerId: string; status: string; from: string; to: string; search: string }
+
+const OPEN = ["sent", "viewed", "partially_paid", "overdue"]
+
+/** Which tab a restored invoice shows up in (besides "Restored"). */
+function whereItWent(inv: { status: string; fill_source?: { ai?: { awaiting_approval?: boolean } } | null }): string {
+    if (inv.status === "draft") return inv.fill_source?.ai?.awaiting_approval ? "Draft (to approve)" : "Draft"
+    if (OPEN.includes(inv.status)) return "Unpaid"
+    return "All Invoices"
+}
+
+/** One date filled: only that day. Both filled: that range, both ends included (From after To matches nothing). */
+export function dateRange(from: string, to: string): [string, string] {
+    if (from && !to) return [from, from]
+    if (to && !from) return [to, to]
+    return [from, to]
+}
+
+export function matchesArchived(inv: ArchivedInvoice, f: InvoiceFilters): boolean {
+    return matches(inv, f)
+}
+
+function matches(inv: ArchivedInvoice, f: InvoiceFilters): boolean {
+    const [from, to] = dateRange(f.from, f.to)
+    if (f.customerId !== "all" && inv.customer_id !== f.customerId) return false
+    if (f.status !== "all" && inv.status !== f.status) return false
+    if (from && inv.issue_date < from) return false
+    if (to && inv.issue_date > to) return false
+    const plain = (s: string) => s.toLowerCase().replace(/[\s,$₹#-]/g, "")
+    const q = plain(f.search)
+    if (q && ![inv.invoice_number, inv.customer_name, inv.total, String(Number(inv.total))].some((h) => plain(h).includes(q))) {
+        return false
+    }
+    return true
+}
+
 /** Deleted invoices: restore them, or delete them for good. */
-export function ArchivedInvoices({ businessId }: { businessId: string }) {
+export function ArchivedInvoices({
+    businessId,
+    filters,
+    onClearFilters,
+}: {
+    businessId: string
+    filters?: InvoiceFilters
+    onClearFilters?: () => void
+}) {
     const queryClient = useQueryClient()
     const archived = useArchivedInvoices(businessId)
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
     const [busy, setBusy] = useState<string | null>(null)
+    const [toPurge, setToPurge] = useState<ArchivedInvoice | null>(null)
 
     const refresh = () => {
         for (const key of ["invoices", "invoice-summary", "invoices-archived", "dashboard", "ai-pending", "ai-billing"]) {
@@ -41,10 +88,14 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
         }
     }
     const restore = useMutation({
-        mutationFn: (inv: ArchivedInvoice) => apiSend("POST", `/api/businesses/${businessId}/invoices/${inv.id}/restore`),
+        mutationFn: (inv: ArchivedInvoice) =>
+            apiSend<{ status: string; fill_source?: { ai?: { awaiting_approval?: boolean } } | null }>(
+                "POST",
+                `/api/businesses/${businessId}/invoices/${inv.id}/restore`
+            ),
         onMutate: (inv) => setBusy(inv.id),
-        onSuccess: (_d, inv) => {
-            setMessage({ ok: true, text: `${inv.invoice_number} is back in your invoices.` })
+        onSuccess: (back, inv) => {
+            setMessage({ ok: true, text: `${inv.invoice_number} is back: see the Restored tab, and ${whereItWent(back)}.` })
             refresh()
         },
         onError: (e) => setMessage({ ok: false, text: (e as Error).message }),
@@ -63,7 +114,8 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
 
     if (archived.isLoading) return <div className="h-48 animate-pulse rounded-lg bg-slate-100" />
     if (archived.isError) return <p className="text-center text-red-600">Failed to load the archive.</p>
-    const rows = archived.data ?? []
+    const all = archived.data ?? []
+    const rows = filters ? all.filter((inv) => matches(inv, filters)) : all
 
     return (
         <div>
@@ -77,7 +129,20 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
                 </p>
             )}
             {rows.length === 0 ? (
-                <div className="py-12 text-center text-slate-600">The archive is empty.</div>
+                <div className="py-12 text-center text-slate-600">
+                    {all.length === 0 ? (
+                        "The archive is empty."
+                    ) : (
+                        <>
+                            No archived invoices match these filters.{" "}
+                            {onClearFilters && (
+                                <button type="button" onClick={onClearFilters} className="font-medium text-blue-700 hover:underline">
+                                    Clear Filters
+                                </button>
+                            )}
+                        </>
+                    )}
+                </div>
             ) : (
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[900px] text-sm">
@@ -102,7 +167,7 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
                                     <td className="py-3.5 pr-3 font-medium whitespace-nowrap text-slate-900">
                                         <span className="inline-flex items-center gap-1.5">
                                             {inv.invoice_number}
-                                            {inv.made_by_ai && <Bot className="size-4 text-blue-700" aria-label="Made by AI" />}
+                                            {inv.made_by_ai && <Bot className="size-4 text-blue-700" aria-label="Made By AI" />}
                                         </span>
                                     </td>
                                     <td className="max-w-56 truncate py-3.5 pr-3 text-slate-900">{inv.customer_name}</td>
@@ -131,13 +196,7 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
                                                 disabled={busy === inv.id}
                                                 onClick={() => {
                                                     setMessage(null)
-                                                    if (
-                                                        window.confirm(
-                                                            `Delete ${inv.invoice_number} permanently? It can't be restored after this.`
-                                                        )
-                                                    ) {
-                                                        purge.mutate(inv)
-                                                    }
+                                                    setToPurge(inv)
                                                 }}
                                                 className="inline-flex items-center gap-1 rounded-full border whitespace-nowrap border-red-300 px-3 py-1 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                                             >
@@ -156,6 +215,26 @@ export function ArchivedInvoices({ businessId }: { businessId: string }) {
                     </table>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={!!toPurge}
+                onOpenChange={(o) => !o && setToPurge(null)}
+                tone="red"
+                icon={<Trash2 />}
+                title="Delete Permanently?"
+                confirmLabel="Delete Forever"
+                onConfirm={() => toPurge && purge.mutate(toPurge)}
+            >
+                {toPurge && (
+                    <InvoiceSummaryCard
+                        number={toPurge.invoice_number}
+                        customer={toPurge.customer_name}
+                        amount={formatCurrency(toPurge.total, toPurge.currency)}
+                        sub={`${toPurge.status.charAt(0).toUpperCase()}${toPurge.status.slice(1).replace(/_/g, " ")} · ${formatDate(toPurge.issue_date)}`}
+                    />
+                )}
+                <ConfirmNote tone="red">⚠ This can't be undone. You won't be able to restore it.</ConfirmNote>
+            </ConfirmDialog>
         </div>
     )
 }

@@ -44,7 +44,7 @@ export default function Bills() {
                 <Button asChild>
                     <Link to="/purchases/bills/new">
                         <Plus className="w-4 h-4 mr-1" />
-                        New bill
+                        New Bill
                     </Link>
                 </Button>
             </div>
@@ -64,10 +64,10 @@ export default function Bills() {
                         <TableRow>
                             <TableHead>Bill #</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead>Issue date</TableHead>
-                            <TableHead>Due date</TableHead>
+                            <TableHead>Issue Date</TableHead>
+                            <TableHead>Due Date</TableHead>
                             <TableHead className="text-right">Total</TableHead>
-                            <TableHead className="text-right">Balance due</TableHead>
+                            <TableHead className="text-right">Balance Due</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

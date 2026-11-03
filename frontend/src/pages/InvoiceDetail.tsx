@@ -130,7 +130,7 @@ export default function InvoiceDetail() {
         <div className="mx-auto max-w-5xl pb-16">
             <Link to="/sales/invoices" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
                 <ArrowLeft className="size-4" />
-                Back to invoices
+                Back To Invoices
             </Link>
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -160,18 +160,18 @@ export default function InvoiceDetail() {
                     {nextStatuses.length > 0 && (
                         <Select onValueChange={(v) => updateStatus.mutate(v)}>
                             <SelectTrigger className="w-44">
-                                <SelectValue placeholder="Change status" />
+                                <SelectValue placeholder="Change Status" />
                             </SelectTrigger>
                             <SelectContent>
                                 {nextStatuses.map((s) => (
                                     <SelectItem key={s} value={s}>
-                                        Mark as {s.replace("_", " ")}
+                                        Mark As {s.replace("_", " ")}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     )}
-                    {canPay && <Button onClick={() => openPayment(true)}>Record a payment</Button>}
+                    {canPay && <Button onClick={() => openPayment(true)}>Record A Payment</Button>}
                 </div>
             </div>
 
@@ -179,8 +179,8 @@ export default function InvoiceDetail() {
 
             <div className="mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-4">
                 <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
-                <Fact label="Amount due" value={formatCurrency(invoice.amount_due, cur)} />
-                <Fact label="Due on" value={formatDate(invoice.due_date)} />
+                <Fact label="Amount Due" value={formatCurrency(invoice.amount_due, cur)} />
+                <Fact label="Due On" value={formatDate(invoice.due_date)} />
                 <Fact label="Total" value={formatCurrency(invoice.total, cur)} />
             </div>
 
@@ -241,7 +241,7 @@ export default function InvoiceDetail() {
 
             {paymentsQ.data && paymentsQ.data.length > 0 && (
                 <div>
-                    <h2 className="mb-3 text-lg font-semibold">Payment history</h2>
+                    <h2 className="mb-3 text-lg font-semibold">Payment History</h2>
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                         {paymentsQ.data.map((p) => (
                             <li key={p.id} className="flex justify-between px-4 py-3 text-sm">
@@ -259,12 +259,12 @@ export default function InvoiceDetail() {
             <Dialog open={paymentDialogOpen && canPay} onOpenChange={openPayment}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Record a payment</DialogTitle>
+                        <DialogTitle>Record A Payment</DialogTitle>
                     </DialogHeader>
                     <div className="flex flex-col gap-4">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="pay-date">Payment date</Label>
+                                <Label htmlFor="pay-date">Payment Date</Label>
                                 <Input id="pay-date" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
                             </div>
                             <div className="flex flex-col gap-2">
@@ -273,13 +273,13 @@ export default function InvoiceDetail() {
                             </div>
                         </div>
                         <div className="flex flex-col gap-2">
-                            <Label>Payment method</Label>
+                            <Label>Payment Method</Label>
                             <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                                 <SelectTrigger className="w-full">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="bank_transfer">Bank transfer</SelectItem>
+                                    <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
                                     <SelectItem value="upi">UPI</SelectItem>
                                     <SelectItem value="card">Card</SelectItem>
                                     <SelectItem value="cash">Cash</SelectItem>
@@ -293,7 +293,7 @@ export default function InvoiceDetail() {
                         </div>
                         {recordPayment.isError && <p className="text-sm text-red-600">{(recordPayment.error as Error).message}</p>}
                         <Button onClick={() => recordPayment.mutate()} disabled={!paymentAmount || recordPayment.isPending}>
-                            {recordPayment.isPending ? "Recording..." : "Record payment"}
+                            {recordPayment.isPending ? "Recording..." : "Record Payment"}
                         </Button>
                     </div>
                 </DialogContent>

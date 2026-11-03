@@ -55,7 +55,7 @@ function ago(iso: string | null): string {
     return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
 }
 
-/** "Timesheets by email" on Bill from Timesheets: on/off, allowed senders,
+/** "Timesheets By Email" on Bill from Timesheets: on/off, allowed senders,
  *  "Check now" and what happened to recent emails. */
 export function EmailIntakeCard({ businessId }: { businessId: string }) {
     const queryClient = useQueryClient()
@@ -148,7 +148,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
     if (q.isError)
         return (
             <section className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                Couldn't load "Timesheets by email": {(q.error as Error).message}
+                Couldn't load "Timesheets By Email": {(q.error as Error).message}
             </section>
         )
     if (q.isLoading || !s) return <section className="mt-6 h-16 animate-pulse rounded-lg bg-slate-100" />
@@ -189,7 +189,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                 <div className="flex min-w-0 flex-1 basis-full items-start gap-3 sm:basis-0">
                     <Mail className="mt-0.5 size-5 shrink-0 text-blue-700" />
                     <div className="min-w-0">
-                    <p className="font-semibold text-slate-900">Timesheets by email</p>
+                    <p className="font-semibold text-slate-900">Timesheets By Email</p>
                     <p className="text-sm text-slate-600 sm:truncate">
                         {!s.configured
                             ? "Connect the mailbox where timesheets arrive."
@@ -218,7 +218,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                         onClick={() => openForm()}
                         className="rounded-full bg-blue-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-800"
                     >
-                        Connect mailbox
+                        Connect Mailbox
                     </button>
                 )}
                 {s.configured && (
@@ -226,7 +226,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                     type="button"
                     role="switch"
                     aria-checked={s.enabled}
-                    aria-label="Timesheets by email"
+                    aria-label="Timesheets By Email"
                     disabled={!s.configured || save.isPending}
                     onClick={() => save.mutate({ enabled: !s.enabled })}
                     className={cn(
@@ -266,7 +266,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                 // Shown whenever Settings is open; closes with it.
                 <div className="border-t border-slate-100 px-4 pt-3 text-sm">
                     <details className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">
-                        <summary className="cursor-pointer font-semibold text-blue-700">Guide to create an app password</summary>
+                        <summary className="cursor-pointer font-semibold text-blue-700">Guide To Create An App Password</summary>
                         <div className="mt-2 flex flex-col gap-3">
                             <div>
                                 <p className="font-semibold text-slate-900">Gmail</p>
@@ -291,10 +291,10 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                                         (or type "App passwords" in the search bar at the top of your Google Account). Google may ask for your password again.
                                     </li>
                                     <li>
-                                        Type a name, e.g. <span className="font-semibold">Invoice app</span>, and click <span className="font-semibold">Create</span>.
+                                        Type a name, e.g. <span className="font-semibold">Invoice App</span>, and click <span className="font-semibold">Create</span>.
                                     </li>
                                     <li>
-                                        Copy the 16-letter password shown (spaces don't matter) and paste it in the <span className="font-semibold">App password</span>{" "}
+                                        Copy the 16-letter password shown (spaces don't matter) and paste it in the <span className="font-semibold">App Password</span>{" "}
                                         box here. Google shows it only once, so if you lose it just create a new one.
                                     </li>
                                 </ol>
@@ -333,7 +333,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                     autoComplete="off"
                 >
                     <p className="font-semibold text-slate-900">
-                        {appBoxes.some((m) => m.address === form.email.trim().toLowerCase()) ? `Change ${form.email}` : "Connect a mailbox"}
+                        {appBoxes.some((m) => m.address === form.email.trim().toLowerCase()) ? `Change ${form.email}` : "Connect A Mailbox"}
                     </p>
                     <p className="text-slate-600">
                         Use an <span className="font-semibold">app password</span>, not your normal password. For Gmail: turn on 2-Step Verification, then
@@ -345,7 +345,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                     </p>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <label className="flex flex-col gap-1">
-                            <span className="font-medium text-slate-800">Email address</span>
+                            <span className="font-medium text-slate-800">Email Address</span>
                             <input
                                 type="email"
                                 required
@@ -356,7 +356,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                             />
                         </label>
                         <label className="flex flex-col gap-1">
-                            <span className="font-medium text-slate-800">App password</span>
+                            <span className="font-medium text-slate-800">App Password</span>
                             <input
                                 type="password"
                                 required
@@ -368,7 +368,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                             />
                         </label>
                         <label className="flex flex-col gap-1">
-                            <span className="font-medium text-slate-800">Folder to read</span>
+                            <span className="font-medium text-slate-800">Folder To Read</span>
                             <input
                                 value={form.folder}
                                 onChange={(e) => setForm({ ...form, folder: e.target.value })}
@@ -426,7 +426,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                                             </span>
                                             <span className="ml-auto flex gap-3">
                                                 <button type="button" onClick={() => openForm(m)} className="font-semibold text-blue-700 hover:underline">
-                                                    {m.source === "env" ? "Connect here instead" : "Change"}
+                                                    {m.source === "env" ? "Connect Here Instead" : "Change"}
                                                 </button>
                                                 {m.source === "app" && (
                                                     <button
@@ -464,7 +464,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                                 onClick={() => openForm()}
                                 className="mt-2 inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
                             >
-                                + Add mailbox
+                                + Add Mailbox
                             </button>
                         ) : (
                             <p className="mt-2 text-slate-500">You can connect up to {s.max_mailboxes} mailboxes.</p>
@@ -489,7 +489,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                     </label>
 
                     <div>
-                        <p className="font-semibold text-slate-900">Allowed senders</p>
+                        <p className="font-semibold text-slate-900">Allowed Senders</p>
                         <p className="text-slate-600">
                             {senders.length === 0
                                 ? "Empty: emails from anyone are read (only timesheets are taken). Add addresses or domains to read only theirs."
@@ -514,7 +514,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                                     value={draft}
                                     onChange={(e) => setDraft(e.target.value)}
                                     placeholder="name@client.com or client.com"
-                                    aria-label="Add an allowed sender"
+                                    aria-label="Add An Allowed Sender"
                                     maxLength={320}
                                     className="h-8 w-60 max-w-full rounded-md border border-slate-300 px-2"
                                 />
@@ -539,9 +539,9 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                     </label>
 
                     <div>
-                        <p className="font-semibold text-slate-900">Recent emails</p>
+                        <p className="font-semibold text-slate-900">Recent Emails</p>
                         <p className="text-slate-600">
-                            A file that didn't look like a timesheet stays listed for 15 days: use "Take this file" if it was one.
+                            A file that didn't look like a timesheet stays listed for 15 days: use "Take This File" if it was one.
                         </p>
                         {s.recent.length === 0 ? (
                             <p className="text-slate-600">None yet.</p>
@@ -575,7 +575,7 @@ export function EmailIntakeCard({ businessId }: { businessId: string }) {
                                                                     onClick={() => take.mutate({ id: m.id, index: i, filename: f.filename })}
                                                                     className="ml-2 font-semibold text-blue-700 hover:underline disabled:opacity-60"
                                                                 >
-                                                                    Take this file
+                                                                    Take This File
                                                                 </button>
                                                             )}
                                                         </span>

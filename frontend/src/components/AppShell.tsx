@@ -34,9 +34,9 @@ const CREATE_NEW: { group: string; items: { label: string; path: string }[] }[] 
         items: [
             { label: "Invoice", path: "/sales/invoices/new" },
             { label: "Estimate", path: "/sales/estimates/new" },
-            { label: "Recurring invoice", path: "/sales/recurring/new" },
+            { label: "Recurring Invoice", path: "/sales/recurring/new" },
             { label: "Customer", path: "/sales/customers" },
-            { label: "Product or service", path: "/sales/products-services" },
+            { label: "Product Or Service", path: "/sales/products-services" },
         ],
     },
     {
@@ -70,7 +70,7 @@ const navItems: NavItem[] = [
             { label: "Invoices", path: "/sales/invoices" },
             { label: "Estimates", path: "/sales/estimates" },
             { label: "Recurring Invoices", path: "/sales/recurring" },
-            { label: "Bill from Timesheets", path: "/sales/bill-from-timesheets" },
+            { label: "Bill From Timesheets", path: "/sales/bill-from-timesheets" },
             { label: "Documents", path: "/sales/documents" },
             { label: "Customer Statements", path: "/sales/customer-statements" },
             { label: "Customers", path: "/sales/customers" },
@@ -91,7 +91,7 @@ const navItems: NavItem[] = [
     { label: "Payroll", icon: Wallet },
     { label: "Reports", icon: PieChart },
     { label: "Wave Advisors", icon: Users },
-    { label: "Tax filing", icon: Percent },
+    { label: "Tax Filing", icon: Percent },
     { label: "Perks", icon: Gift },
 ]
 
@@ -139,7 +139,7 @@ export function AppShell() {
                                         <span className="flex size-5 items-center justify-center rounded-full bg-blue-600 text-white">
                                             <Plus className="size-3.5" strokeWidth={3} />
                                         </span>
-                                        Create new
+                                        Create New
                                     </button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-56">
@@ -250,10 +250,10 @@ export function AppShell() {
                 </nav>
 
                         <div className="m-4 rounded-lg bg-slate-50 p-4">
-                            <p className="text-sm font-semibold text-slate-900">Accept card &amp; UPI payments</p>
+                            <p className="text-sm font-semibold text-slate-900">Accept Card &amp; UPI Payments</p>
                             <p className="mt-1 text-xs text-slate-500">Get paid online straight from your invoices.</p>
                             <span className="mt-2 inline-block text-xs font-semibold uppercase tracking-wide text-blue-700">
-                                Coming soon
+                                Coming Soon
                             </span>
                         </div>
                     </div>

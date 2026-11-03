@@ -93,7 +93,7 @@ export default function BillForm() {
 
     return (
         <div>
-            <h1 className="text-3xl font-serif mb-6">New bill</h1>
+            <h1 className="text-3xl font-serif mb-6">New Bill</h1>
 
             <FormProvider {...form}>
                 <form
@@ -107,7 +107,7 @@ export default function BillForm() {
                                 entities={vendors ?? []}
                                 value={form.watch("vendor_id")}
                                 onChange={(id) => form.setValue("vendor_id", id, { shouldValidate: true })}
-                                placeholder="Select a vendor"
+                                placeholder="Select A Vendor"
                             />
                             {form.formState.errors.vendor_id && (
                                 <p className="text-sm text-red-500">
@@ -117,7 +117,7 @@ export default function BillForm() {
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="due_date">Due date</Label>
+                            <Label htmlFor="due_date">Due Date</Label>
                             <Input id="due_date" type="date" {...form.register("due_date")} />
                             {form.formState.errors.due_date && (
                                 <p className="text-sm text-red-500">
@@ -128,7 +128,7 @@ export default function BillForm() {
                     </div>
 
                     <div>
-                        <Label className="mb-2 block">Line items</Label>
+                        <Label className="mb-2 block">Line Items</Label>
                         <LineItemsEditor<BillFormValues>
                             name="line_items"
                             discountAmount={discountAmount}
@@ -142,7 +142,7 @@ export default function BillForm() {
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="discount_amount">Discount amount</Label>
+                            <Label htmlFor="discount_amount">Discount Amount</Label>
                             <Input
                                 id="discount_amount"
                                 type="number"
@@ -165,7 +165,7 @@ export default function BillForm() {
 
                     <div className="flex gap-3">
                         <Button type="submit" disabled={createBill.isPending}>
-                            {createBill.isPending ? "Creating..." : "Save as draft"}
+                            {createBill.isPending ? "Creating..." : "Save As Draft"}
                         </Button>
                         <Button
                             type="button"

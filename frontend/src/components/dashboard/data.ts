@@ -72,9 +72,9 @@ export function useDashboard<T>(endpoint: string, query?: Record<string, string>
 export const num = (v: Money | number) => (typeof v === "number" ? v : parseFloat(v) || 0)
 
 export const PERIOD_OPTIONS = [
-    { value: "last_12_months", label: "Last 12 months" },
-    { value: "current_fiscal_year", label: "Current fiscal year" },
-    { value: "previous_fiscal_year", label: "Previous fiscal year" },
+    { value: "last_12_months", label: "Last 12 Months" },
+    { value: "current_fiscal_year", label: "Current Fiscal Year" },
+    { value: "previous_fiscal_year", label: "Previous Fiscal Year" },
 ]
 
 export const COMPARE_OPTIONS = [

@@ -37,7 +37,7 @@ type Run = {
 type Status = { enabled: boolean; running: boolean; timesheets_reading: number; last_run: Run | null }
 
 const FIX_LINK: Record<string, { to: string; label: string }> = {
-    no_customer: { to: "/sales/bill-from-timesheets", label: "Pick the customer" },
+    no_customer: { to: "/sales/bill-from-timesheets", label: "Pick The Customer" },
     no_rate: { to: "/sales/documents", label: "Open Documents" },
     not_created: { to: "/sales/documents", label: "Open Documents" },
     maybe_billed: { to: "/sales/invoices", label: "Open Invoices" },
@@ -90,12 +90,12 @@ export function AiBillingPanel({ businessId }: { businessId: string }) {
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-2xl">
                     <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                        <Sparkles className="size-5 text-blue-700" /> AI billing
+                        <Sparkles className="size-5 text-blue-700" /> AI Billing
                     </h2>
                     <p className="mt-1 text-sm text-slate-600">
                         When it's on, timesheets uploaded on{" "}
                         <Link to="/sales/bill-from-timesheets" className="font-semibold text-blue-700 hover:underline">
-                            Bill from Timesheets
+                            Bill From Timesheets
                         </Link>{" "}
                         become draft invoices by themselves, using each customer's MSA / SOW / PO from{" "}
                         <Link to="/sales/documents" className="font-semibold text-blue-700 hover:underline">
@@ -110,7 +110,7 @@ export function AiBillingPanel({ businessId }: { businessId: string }) {
                         type="button"
                         role="switch"
                         aria-checked={s.enabled}
-                        aria-label="AI billing"
+                        aria-label="AI Billing"
                         disabled={toggle.isPending}
                         onClick={() => toggle.mutate(!s.enabled)}
                         className={cn(
@@ -136,7 +136,7 @@ export function AiBillingPanel({ businessId }: { businessId: string }) {
                         {s.timesheets_reading === 1 ? "timesheet" : "timesheets"}…
                     </span>
                 ) : run ? (
-                    <span>Last run {when(run.finished_at ?? run.started_at)}</span>
+                    <span>Last Run {when(run.finished_at ?? run.started_at)}</span>
                 ) : (
                     <span>{s.enabled ? "No run yet." : "Switch it on to start."}</span>
                 )}
@@ -147,7 +147,7 @@ export function AiBillingPanel({ businessId }: { businessId: string }) {
                         disabled={runNow.isPending}
                         className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline disabled:opacity-60"
                     >
-                        <RefreshCw className="size-3.5" /> Run now
+                        <RefreshCw className="size-3.5" /> Run Now
                     </button>
                 )}
             </div>

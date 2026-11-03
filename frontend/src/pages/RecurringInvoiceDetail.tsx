@@ -90,7 +90,7 @@ export default function RecurringInvoiceDetail() {
                 className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-4"
             >
                 <ArrowLeft className="w-4 h-4" />
-                Back to recurring invoices
+                Back To Recurring Invoices
             </Link>
 
             <div className="flex items-start justify-between mb-6">
@@ -106,7 +106,7 @@ export default function RecurringInvoiceDetail() {
                             onClick={() => generateNow.mutate()}
                             disabled={generateNow.isPending}
                         >
-                            {generateNow.isPending ? "Generating..." : "Generate now"}
+                            {generateNow.isPending ? "Generating..." : "Generate Now"}
                         </Button>
                     )}
                     {nextStatuses.map((s) => (
@@ -124,15 +124,15 @@ export default function RecurringInvoiceDetail() {
 
             <div className="grid grid-cols-3 gap-6 mb-8 text-sm">
                 <div>
-                    <p className="text-slate-400">Next run date</p>
+                    <p className="text-slate-400">Next Run Date</p>
                     <p className="font-medium">{formatDate(template.next_run_date)}</p>
                 </div>
                 <div>
-                    <p className="text-slate-400">Start date</p>
+                    <p className="text-slate-400">Start Date</p>
                     <p>{formatDate(template.start_date)}</p>
                 </div>
                 <div>
-                    <p className="text-slate-400">End date</p>
+                    <p className="text-slate-400">End Date</p>
                     <p>{template.end_date ? formatDate(template.end_date) : "None"}</p>
                 </div>
             </div>
@@ -143,7 +143,7 @@ export default function RecurringInvoiceDetail() {
                         <tr>
                             <th className="text-left p-3 font-medium">Description</th>
                             <th className="text-right p-3 font-medium">Qty</th>
-                            <th className="text-right p-3 font-medium">Unit price</th>
+                            <th className="text-right p-3 font-medium">Unit Price</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -159,7 +159,7 @@ export default function RecurringInvoiceDetail() {
             </div>
 
             <div className="flex justify-end text-sm font-medium">
-                <span className="mr-8">Amount per invoice</span>
+                <span className="mr-8">Amount Per Invoice</span>
                 <span>{formatMoney(totalPerInvoice)}</span>
             </div>
         </div>

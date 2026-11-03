@@ -69,17 +69,17 @@ const CONFIG: Record<DocKind, KindConfig> = {
         noun: "invoice",
         defaultTitle: "Invoice",
         numberField: "invoice_number",
-        numberLabel: "Invoice number",
+        numberLabel: "Invoice Number",
         refField: "po_number",
         refLabel: "P.O./S.O. number",
         dateLabel: "Invoice date",
         endField: "due_date",
-        endLabel: "Payment due",
+        endLabel: "Payment Due",
         termsField: "payment_terms",
         terms: PAYMENT_TERMS,
         defaultTerms: "on_receipt",
         summaryPlaceholder: "Summary (e.g. project name, description of invoice)",
-        addItemLabel: "Add an item",
+        addItemLabel: "Add An Item",
         startWithEmptyRow: true,
     },
     estimate: {
@@ -88,9 +88,9 @@ const CONFIG: Record<DocKind, KindConfig> = {
         noun: "estimate",
         defaultTitle: "Estimate",
         numberField: "estimate_number",
-        numberLabel: "Estimate number",
+        numberLabel: "Estimate Number",
         refField: "customer_ref",
-        refLabel: "Customer ref",
+        refLabel: "Customer Ref",
         dateLabel: "Date",
         endField: "expiry_date",
         endLabel: "Valid until",
@@ -98,7 +98,7 @@ const CONFIG: Record<DocKind, KindConfig> = {
         terms: VALIDITY_TERMS,
         defaultTerms: "net_30",
         summaryPlaceholder: "Summary (e.g. project name, description of estimate)",
-        addItemLabel: "Add item",
+        addItemLabel: "Add Item",
         startWithEmptyRow: false,
     },
 }
@@ -193,7 +193,7 @@ function draftFromServer(cfg: KindConfig, doc: ServerDoc): Draft {
 }
 
 // ---------------------------------------------------------------------------
-// "Review it once" keys. In the editor: "customer", "reference", "currency",
+// "Review It Once" keys. In the editor: "customer", "reference", "currency",
 // "terms" and "<line key>.<name|quantity|unit_price>". Saved on the invoice
 // with line positions instead of keys: "lines.0.quantity".
 // ---------------------------------------------------------------------------
@@ -638,7 +638,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
             isInvoice &&
             openReview.length > 0 &&
             !window.confirm(
-                `${openReview.length === 1 ? "1 field marked" : `${openReview.length} fields marked`} "Review it once" ${
+                `${openReview.length === 1 ? "1 field marked" : `${openReview.length} fields marked`} "Review It Once" ${
                     openReview.length === 1 ? "hasn't" : "haven't"
                 } been checked. Save anyway?`
             )
@@ -794,12 +794,12 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         return (
             <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
                 <h1 className="mb-8 text-3xl font-semibold text-slate-900 sm:text-4xl">{heading}</h1>
-                <div role="tablist" aria-label="How to fill this invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
+                <div role="tablist" aria-label="How To Fill This Invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
                     <ModeTab active={false} onClick={() => setFillMode("manual")}>
                         <PenLine className="size-4" /> Manual
                     </ModeTab>
                     <ModeTab active={false} onClick={() => setFillMode("documents")}>
-                        <Sparkles className="size-4" /> From documents
+                        <Sparkles className="size-4" /> From Documents
                     </ModeTab>
                     <ModeTab active onClick={() => setFillMode("ai")}>
                         <Bot className="size-4" /> AI
@@ -839,12 +839,12 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
 
             {isInvoice && (
                 <>
-                    <div role="tablist" aria-label="How to fill this invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
+                    <div role="tablist" aria-label="How To Fill This Invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
                         <ModeTab active={fillMode === "manual"} onClick={() => setFillMode("manual")}>
                             <PenLine className="size-4" /> Manual
                         </ModeTab>
                         <ModeTab active={fillMode === "documents"} onClick={() => setFillMode("documents")}>
-                            <Sparkles className="size-4" /> From documents
+                            <Sparkles className="size-4" /> From Documents
                         </ModeTab>
                         {!isEdit && (
                             <ModeTab active={false} onClick={() => setFillMode("ai")}>
@@ -871,7 +871,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                     {openReview.length > 0 && (
                         <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                             {openReview.length === 1 ? "1 field needs" : `${openReview.length} fields need`} a quick check — marked{" "}
-                            <span className="font-semibold">Review it once</span> below.
+                            <span className="font-semibold">Review It Once</span> below.
                         </p>
                     )}
                 </>
@@ -890,7 +890,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                             onClick={clearFilled}
                             className="rounded-full bg-amber-700 px-4 py-1.5 font-semibold text-white hover:bg-amber-800"
                         >
-                            Remove them
+                            Remove Them
                         </button>
                         <button
                             type="button"
@@ -908,7 +908,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                             onClick={() => setStaleFrom(null)}
                             className="rounded-full px-4 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
                         >
-                            Keep them
+                            Keep Them
                         </button>
                     </div>
                 </div>
@@ -1027,7 +1027,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                         className="flex items-center gap-2 rounded-t-md bg-slate-100 px-5 py-3 text-lg font-semibold text-blue-700 hover:bg-slate-200"
                     >
                         <Pencil className="size-5" />
-                        Edit columns
+                        Edit Columns
                     </button>
                 </div>
                 <LineItems
@@ -1056,7 +1056,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                         <div className="flex w-full flex-wrap items-center justify-end gap-3">
                             <span className="text-slate-700">Discount</span>
                             <select
-                                aria-label="Discount type"
+                                aria-label="Discount Type"
                                 value={draft.discount_type}
                                 onChange={(e) => set("discount_type", e.target.value as "amount" | "percent")}
                                 className="h-10 rounded-md border border-slate-300 bg-white px-2"
@@ -1068,7 +1068,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                                 type="number"
                                 min="0"
                                 step="any"
-                                aria-label="Discount value"
+                                aria-label="Discount Value"
                                 value={draft.discount_value}
                                 onChange={(e) => set("discount_value", e.target.value)}
                                 className="h-10 w-28 rounded-md border border-slate-300 px-3 text-right"
@@ -1076,7 +1076,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                             <span className="w-36 text-right tabular-nums text-slate-900">-{formatCurrency(math.discount, cur)}</span>
                             <button
                                 type="button"
-                                aria-label="Remove discount"
+                                aria-label="Remove Discount"
                                 onClick={() => setDraft((d) => (d ? { ...d, discount_type: null, discount_value: "" } : d))}
                                 className="text-slate-500 hover:text-red-600"
                             >
@@ -1090,7 +1090,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                             className="mr-44 flex items-center gap-2 font-semibold text-blue-700 hover:underline"
                         >
                             <CirclePlus className="size-5" />
-                            Add a discount
+                            Add A Discount
                         </button>
                     )}
 
@@ -1166,7 +1166,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                                     {fx.info.source}, {formatDate(fx.info.rate_date)}
                                 </span>
                             ) : rateTyped ? (
-                                <span>Rate entered by you</span>
+                                <span>Rate Entered By You</span>
                             ) : null}
                             {fxAllowed && !fx.loading && (
                                 <button
@@ -1177,7 +1177,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                                     }}
                                     className="font-semibold text-blue-700 hover:underline"
                                 >
-                                    {fx.info ? "Refresh rate" : "Get the rate"}
+                                    {fx.info ? "Refresh Rate" : "Get The Rate"}
                                 </button>
                             )}
                         </div>
@@ -1302,17 +1302,17 @@ function SaveButton({ saving, onSave, isEdit }: { saving: boolean; onSave: (afte
                 onClick={() => onSave("view")}
                 className="px-7 py-3 text-lg font-semibold transition-colors hover:bg-blue-700 disabled:opacity-60"
             >
-                {saving ? "Saving..." : isEdit ? "Save" : "Save and continue"}
+                {saving ? "Saving..." : isEdit ? "Save" : "Save And Continue"}
             </button>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <button type="button" disabled={saving} aria-label="More save options" className="border-l border-blue-400 px-3 hover:bg-blue-700">
+                    <button type="button" disabled={saving} aria-label="More Save Options" className="border-l border-blue-400 px-3 hover:bg-blue-700">
                         <ChevronDown className="size-5" />
                     </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuItem onSelect={() => onSave("view")}>{isEdit ? "Save" : "Save and continue"}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onSave("another")}>Save and create another</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onSave("view")}>{isEdit ? "Save" : "Save And Continue"}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onSave("another")}>Save And Create Another</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>

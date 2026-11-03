@@ -133,12 +133,12 @@ export default function Receipts() {
                     <DialogTrigger asChild>
                         <Button>
                             <Plus className="w-4 h-4 mr-1" />
-                            Upload receipt
+                            Upload Receipt
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Upload receipt</DialogTitle>
+                            <DialogTitle>Upload Receipt</DialogTitle>
                         </DialogHeader>
                         <div className="flex flex-col gap-4">
                             <div className="flex flex-col gap-2">
@@ -151,7 +151,7 @@ export default function Receipts() {
                                 />
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="vendor_name">Vendor name</Label>
+                                <Label htmlFor="vendor_name">Vendor Name</Label>
                                 <Input
                                     id="vendor_name"
                                     value={vendorName}

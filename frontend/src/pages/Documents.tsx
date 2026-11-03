@@ -43,8 +43,8 @@ type CompanyNames = { name: string; other_names: string[] }
 
 const FILTERS: { key: "all" | "needs" | "new" | "filed" | "reading"; label: string; match: (d: InboxDoc) => boolean }[] = [
     { key: "all", label: "All", match: () => true },
-    { key: "needs", label: "Needs your input", match: (d) => d.state === "needs_input" || d.state === "unread" },
-    { key: "new", label: "New customers", match: (d) => d.state === "new_customer" },
+    { key: "needs", label: "Needs Your Input", match: (d) => d.state === "needs_input" || d.state === "unread" },
+    { key: "new", label: "New Customers", match: (d) => d.state === "new_customer" },
     { key: "filed", label: "Filed", match: (d) => d.state === "assigned" },
     { key: "reading", label: "Reading", match: (d) => d.state === "reading" },
 ]
@@ -136,7 +136,7 @@ export default function Documents() {
                 Upload MSAs, SOWs / work orders and POs for all your customers at once. Each one is read and filed under its customer. Anything
                 unclear waits here for you. Timesheets go on{" "}
                 <Link to="/sales/bill-from-timesheets" className="font-semibold text-blue-700 hover:underline">
-                    Bill from Timesheets
+                    Bill From Timesheets
                 </Link>
                 .
             </p>
@@ -173,7 +173,7 @@ export default function Documents() {
             )}
 
             {docs.length > 0 && (
-                <div role="tablist" aria-label="Filter documents" className="mt-6 flex flex-wrap gap-2">
+                <div role="tablist" aria-label="Filter Documents" className="mt-6 flex flex-wrap gap-2">
                     {FILTERS.map((f) => (
                         <button
                             key={f.key}
@@ -349,7 +349,7 @@ function Filing({
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={onCreate} className="rounded-full bg-blue-700 px-3 py-1 font-semibold text-white hover:bg-blue-800">
-                        Add customer
+                        Add Customer
                     </button>
                     {customers.length > 0 && <CustomerPicker customers={customers} suggested={doc.suggestions} onPick={onFile} label="or file under…" />}
                 </span>
@@ -365,7 +365,7 @@ function Filing({
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline">
-                        <RefreshCw className="size-3.5" /> Try again
+                        <RefreshCw className="size-3.5" /> Try Again
                     </button>
                     {picker}
                 </span>
@@ -389,7 +389,7 @@ function CustomerPicker({
     suggested,
     onPick,
     onCreate,
-    label = "Choose customer…",
+    label = "Choose Customer…",
 }: {
     customers: CustomerLite[]
     suggested: string[]
@@ -401,7 +401,7 @@ function CustomerPicker({
     const rest = customers.filter((c) => !suggested.includes(c.id))
     return (
         <select
-            aria-label="Choose customer"
+            aria-label="Choose Customer"
             value=""
             onChange={(e) => {
                 if (e.target.value === "__new") onCreate?.()
@@ -430,7 +430,7 @@ function CustomerPicker({
                     ))}
                 </optgroup>
             )}
-            {onCreate && <option value="__new">+ Add as a new customer</option>}
+            {onCreate && <option value="__new">+ Add As A New Customer</option>}
         </select>
     )
 }
@@ -488,14 +488,14 @@ function CompanyNamesCard({ businessId, onSaved }: { businessId: string; onSaved
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         placeholder="e.g. Wellaar LLC"
-                        aria-label="Add another company name"
+                        aria-label="Add Another Company Name"
                         maxLength={255}
                         className="h-8 w-44 rounded-md border border-slate-300 px-2 text-sm"
                     />
                     <button
                         type="submit"
                         disabled={!draft.trim() || save.isPending}
-                        aria-label="Add name"
+                        aria-label="Add Name"
                         className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                     >
                         <Plus className="size-3.5" /> Add
@@ -522,7 +522,7 @@ function NewCustomerDialog({
         <Dialog open={!!doc} onOpenChange={(v) => !v && onClose()}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Add customer</DialogTitle>
+                    <DialogTitle>Add Customer</DialogTitle>
                 </DialogHeader>
                 {doc && <NewCustomerForm key={doc.id} doc={doc} base={base} onDone={onDone} onCancel={onClose} />}
             </DialogContent>
@@ -579,7 +579,7 @@ function NewCustomerForm({
             </p>
             {[
                 ["company", "Company", "text"],
-                ["name", "Contact name", "text"],
+                ["name", "Contact Name", "text"],
                 ["email", "Email", "email"],
                 ["phone", "Phone", "tel"],
             ].map(([k, label, type]) => (
@@ -594,7 +594,7 @@ function NewCustomerForm({
                 </label>
             ))}
             <label className="flex flex-col gap-1">
-                <span className="font-semibold text-slate-700">Billing address</span>
+                <span className="font-semibold text-slate-700">Billing Address</span>
                 <textarea value={form.billing_address} onChange={set("billing_address")} rows={3} className="rounded-md border border-slate-300 px-3 py-2" />
             </label>
             {error && <p className="text-red-700">{error}</p>}

@@ -188,7 +188,7 @@ function OverdueList({ title, items, count, total, viewAll }: {
             </ul>
             {count > items.length && (
                 <Link to={viewAll} className="mt-2 inline-block text-sm text-blue-700 hover:underline">
-                    View all {count}
+                    View All {count}
                 </Link>
             )}
         </div>
@@ -200,7 +200,7 @@ export function OverdueCard() {
     const nothingOverdue = data && data.invoice_count === 0 && data.bill_count === 0
 
     return (
-        <InsightCard title="Overdue invoices and bills">
+        <InsightCard title="Overdue Invoices And Bills">
             {isLoading && <CardSkeleton />}
             {isError && <CardError />}
             {nothingOverdue && (
@@ -208,7 +208,7 @@ export function OverdueCard() {
                     <AllClearIllustration />
                     <p className="text-slate-700">Nothing's overdue. You're all caught up!</p>
                     <Button asChild variant="outline" className="rounded-full border-blue-600 px-5 text-blue-700 hover:bg-blue-50">
-                        <Link to="/sales/invoices">View all invoices</Link>
+                        <Link to="/sales/invoices">View All Invoices</Link>
                     </Button>
                 </div>
             )}
@@ -253,13 +253,13 @@ export function CashFlowCard() {
           }))
 
     return (
-        <InsightCard title="Cash flow" sample={sample}>
+        <InsightCard title="Cash Flow" sample={sample}>
             <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
                 <Legend
                     items={[
                         { kind: "solid", label: "Inflow" },
                         { kind: "hatch", label: "Outflow" },
-                        { kind: "line", label: "Net change" },
+                        { kind: "line", label: "Net Change" },
                     ]}
                 />
                 <OptionSelect value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
@@ -285,7 +285,7 @@ export function ProfitLossCard() {
         : (data?.months ?? []).map((m) => ({ month: m.month, income: num(m.income), expenses: num(m.expenses) }))
 
     return (
-        <InsightCard title="Profit and loss" sample={sample}>
+        <InsightCard title="Profit And Loss" sample={sample}>
             <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
                 <Legend
                     items={[
@@ -315,7 +315,7 @@ export function ExpensesBreakdownCard() {
         : (data?.slices ?? []).map((s) => ({ label: s.label, amount: num(s.amount), percent: num(s.percent) }))
 
     return (
-        <InsightCard title="Expenses breakdown" sample={sample}>
+        <InsightCard title="Expenses Breakdown" sample={sample}>
             <div className="mb-2 flex justify-end">
                 <OptionSelect value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
             </div>
@@ -371,7 +371,7 @@ export function NetIncomeCard() {
     const range = (p?: { start: string; end: string }) => (p ? `${formatDate(p.start)} – ${formatDate(p.end)}` : "")
 
     return (
-        <InsightCard title="Net income" sample={sample}>
+        <InsightCard title="Net Income" sample={sample}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="text-slate-700">Comparison by</span>
                 <OptionSelect value={compareBy} onChange={setCompareBy} options={COMPARE_OPTIONS} className="w-auto min-w-44" />
@@ -429,7 +429,7 @@ export function NetIncomeCard() {
 // ---------------------------------------------------------------------------
 
 const AGING_ROWS: { key: keyof Aging; label: string }[] = [
-    { key: "coming_due", label: "Coming due" },
+    { key: "coming_due", label: "Coming Due" },
     { key: "overdue_1_30", label: "1-30 days overdue" },
     { key: "overdue_31_60", label: "31-60 days overdue" },
     { key: "overdue_61_90", label: "61-90 days overdue" },
@@ -476,13 +476,13 @@ function AgingTable({ title, aging, link }: { title: string; aging: Aging; link:
 export function PayableOwingCard() {
     const { data, isLoading, isError } = useDashboard<PayableOwingResponse>("payable-owing")
     return (
-        <InsightCard title="Payable and owing">
+        <InsightCard title="Payable And Owing">
             {isLoading && <CardSkeleton />}
             {isError && <CardError />}
             {data && (
                 <div className="mt-auto grid gap-8 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                    <AgingTable title="Invoices payable to you" aging={data.invoices_payable_to_you} link="/sales/invoices" />
-                    <AgingTable title="Bills you owe" aging={data.bills_you_owe} link="/purchases/bills" />
+                    <AgingTable title="Invoices Payable To You" aging={data.invoices_payable_to_you} link="/sales/invoices" />
+                    <AgingTable title="Bills You Owe" aging={data.bills_you_owe} link="/purchases/bills" />
                 </div>
             )}
         </InsightCard>

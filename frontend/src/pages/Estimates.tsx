@@ -125,7 +125,7 @@ export default function Estimates() {
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Estimates</h1>
                 <Link to="/sales/estimates/new" className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700">
-                    Create estimate
+                    Create Estimate
                 </Link>
             </div>
 
@@ -136,7 +136,7 @@ export default function Estimates() {
                 active filters
                 {activeFilters > 0 && (
                     <button type="button" onClick={clearFilters} className="ml-2 font-medium text-blue-700 hover:underline">
-                        Clear filters
+                        Clear Filters
                     </button>
                 )}
             </div>
@@ -144,10 +144,10 @@ export default function Estimates() {
                 <FilterSelect
                     value={customerId}
                     onChange={setCustomerId}
-                    allLabel="All customers"
+                    allLabel="All Customers"
                     options={(customersQ.data ?? []).map((c) => ({ value: c.id, label: c.company || c.name }))}
                 />
-                <FilterSelect value={status} onChange={setStatus} allLabel="All statuses" options={STATUS_OPTIONS} />
+                <FilterSelect value={status} onChange={setStatus} allLabel="All Statuses" options={STATUS_OPTIONS} />
                 <div className="flex h-11 overflow-hidden rounded-lg border border-slate-300 bg-white">
                     <Input type="date" aria-label="From" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-full rounded-none border-0" />
                     <div className="w-px bg-slate-300" />
@@ -157,8 +157,8 @@ export default function Estimates() {
                     <input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Enter estimate #"
-                        aria-label="Search by estimate number"
+                        placeholder="Enter Estimate #"
+                        aria-label="Search By Estimate Number"
                         className="min-w-0 flex-1 px-3 text-base outline-none placeholder:text-slate-400 placeholder:italic"
                     />
                     <span className="flex w-11 items-center justify-center bg-slate-100 text-slate-600">
@@ -184,7 +184,7 @@ export default function Estimates() {
                     <h2 className="mb-2 text-xl font-semibold text-slate-900">Win more work with estimates.</h2>
                     <p className="mb-6 text-slate-700">Send a quote, get it accepted, then turn it into an invoice in one click.</p>
                     <Link to="/sales/estimates/new" className="rounded-full border-2 border-blue-600 px-6 py-2.5 font-semibold text-blue-700 hover:bg-blue-50">
-                        Create your first estimate
+                        Create Your First Estimate
                     </Link>
                 </div>
             )}
@@ -203,7 +203,7 @@ export default function Estimates() {
                                 <th className="py-3 pr-3 font-semibold">Date</th>
                                 <th className="py-3 pr-3 font-semibold">Number</th>
                                 <th className="py-3 pr-3 font-semibold">Customer</th>
-                                <th className="py-3 pr-3 font-semibold">Valid until</th>
+                                <th className="py-3 pr-3 font-semibold">Valid Until</th>
                                 <th className="py-3 pr-3 text-right font-semibold">Amount</th>
                                 <th className="py-3 text-right font-semibold">Actions</th>
                             </tr>
@@ -237,11 +237,11 @@ export default function Estimates() {
                                                     }
                                                     className="px-4 py-1.5 whitespace-nowrap hover:bg-blue-50"
                                                 >
-                                                    {converted ? "View invoice" : "Convert to invoice"}
+                                                    {converted ? "View Invoice" : "Convert To Invoice"}
                                                 </button>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <button type="button" aria-label="More actions" className="border-l border-blue-600 px-2 hover:bg-blue-50">
+                                                        <button type="button" aria-label="More Actions" className="border-l border-blue-600 px-2 hover:bg-blue-50">
                                                             <ChevronDown className="size-4" />
                                                         </button>
                                                     </DropdownMenuTrigger>

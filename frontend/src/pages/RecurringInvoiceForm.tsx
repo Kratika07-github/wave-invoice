@@ -109,7 +109,7 @@ export default function RecurringInvoiceForm() {
 
     return (
         <div>
-            <h1 className="text-3xl font-serif mb-6">New recurring invoice</h1>
+            <h1 className="text-3xl font-serif mb-6">New Recurring Invoice</h1>
 
             <FormProvider {...form}>
                 <form
@@ -123,7 +123,7 @@ export default function RecurringInvoiceForm() {
                                 entities={customers ?? []}
                                 value={form.watch("customer_id")}
                                 onChange={(id) => form.setValue("customer_id", id, { shouldValidate: true })}
-                                placeholder="Select a customer"
+                                placeholder="Select A Customer"
                             />
                             {form.formState.errors.customer_id && (
                                 <p className="text-sm text-red-500">
@@ -155,7 +155,7 @@ export default function RecurringInvoiceForm() {
 
                     <div className="grid grid-cols-3 gap-4">
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="start_date">Start date</Label>
+                            <Label htmlFor="start_date">Start Date</Label>
                             <Input id="start_date" type="date" {...form.register("start_date")} />
                             {form.formState.errors.start_date && (
                                 <p className="text-sm text-red-500">
@@ -168,13 +168,13 @@ export default function RecurringInvoiceForm() {
                             <Input id="end_date" type="date" {...form.register("end_date")} />
                         </div>
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="due_days">Due days after issue</Label>
+                            <Label htmlFor="due_days">Due Days After Issue</Label>
                             <Input id="due_days" type="number" {...form.register("due_days")} />
                         </div>
                     </div>
 
                     <div>
-                        <Label className="mb-2 block">Line items</Label>
+                        <Label className="mb-2 block">Line Items</Label>
                         <LineItemsEditor<RecurringFormValues>
                             name="line_items"
                             discountAmount={discountAmount}
@@ -188,7 +188,7 @@ export default function RecurringInvoiceForm() {
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="discount_amount">Discount amount</Label>
+                            <Label htmlFor="discount_amount">Discount Amount</Label>
                             <Input
                                 id="discount_amount"
                                 type="number"
@@ -211,7 +211,7 @@ export default function RecurringInvoiceForm() {
 
                     <div className="flex gap-3">
                         <Button type="submit" disabled={createRecurring.isPending}>
-                            {createRecurring.isPending ? "Creating..." : "Create recurring invoice"}
+                            {createRecurring.isPending ? "Creating..." : "Create Recurring Invoice"}
                         </Button>
                         <Button
                             type="button"

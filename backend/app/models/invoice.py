@@ -84,6 +84,8 @@ class Invoice(Base):
     # Set when the invoice is deleted: it moves to the Archive (restorable)
     # and is hidden everywhere else until restored or deleted permanently.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When it was last brought back from the Archive (shown on the "Restored" tab).
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     line_items: Mapped[list["InvoiceLineItem"]] = relationship(
         back_populates="invoice", cascade="all, delete-orphan", order_by="InvoiceLineItem.sort_order"

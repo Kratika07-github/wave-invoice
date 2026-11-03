@@ -129,7 +129,7 @@ export default function BillDetail() {
                 className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-4"
             >
                 <ArrowLeft className="w-4 h-4" />
-                Back to bills
+                Back To Bills
             </Link>
 
             <div className="flex items-start justify-between mb-6">
@@ -140,12 +140,12 @@ export default function BillDetail() {
                 {nextStatuses.length > 0 && (
                     <Select onValueChange={(v) => updateStatus.mutate(v)}>
                         <SelectTrigger className="w-40">
-                            <SelectValue placeholder="Change status" />
+                            <SelectValue placeholder="Change Status" />
                         </SelectTrigger>
                         <SelectContent>
                             {nextStatuses.map((s) => (
                                 <SelectItem key={s} value={s}>
-                                    Mark as {s.replace("_", " ")}
+                                    Mark As {s.replace("_", " ")}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -155,11 +155,11 @@ export default function BillDetail() {
 
             <div className="grid grid-cols-2 gap-6 mb-8 text-sm">
                 <div>
-                    <p className="text-slate-400">Issue date</p>
+                    <p className="text-slate-400">Issue Date</p>
                     <p>{formatDate(bill.issue_date)}</p>
                 </div>
                 <div>
-                    <p className="text-slate-400">Due date</p>
+                    <p className="text-slate-400">Due Date</p>
                     <p>{formatDate(bill.due_date)}</p>
                 </div>
             </div>
@@ -170,8 +170,8 @@ export default function BillDetail() {
                         <tr>
                             <th className="text-left p-3 font-medium">Description</th>
                             <th className="text-right p-3 font-medium">Qty</th>
-                            <th className="text-right p-3 font-medium">Unit price</th>
-                            <th className="text-right p-3 font-medium">Line total</th>
+                            <th className="text-right p-3 font-medium">Unit Price</th>
+                            <th className="text-right p-3 font-medium">Line Total</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -203,11 +203,11 @@ export default function BillDetail() {
                     <span className="w-32 text-right">{formatMoney(bill.total)}</span>
                 </div>
                 <div className="flex gap-8 text-green-700">
-                    <span>Amount paid</span>
+                    <span>Amount Paid</span>
                     <span className="w-32 text-right">{formatMoney(bill.amount_paid)}</span>
                 </div>
                 <div className="flex gap-8 font-medium">
-                    <span>Balance due</span>
+                    <span>Balance Due</span>
                     <span className="w-32 text-right">{formatMoney(bill.amount_due)}</span>
                 </div>
             </div>
@@ -215,11 +215,11 @@ export default function BillDetail() {
             {canRecordPayment && (
                 <Dialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
                     <DialogTrigger asChild>
-                        <Button className="mb-6">Record a payment</Button>
+                        <Button className="mb-6">Record A Payment</Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Record a payment</DialogTitle>
+                            <DialogTitle>Record A Payment</DialogTitle>
                         </DialogHeader>
                         <div className="flex flex-col gap-4">
                             <div className="flex flex-col gap-2">
@@ -240,7 +240,7 @@ export default function BillDetail() {
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="cash">Cash</SelectItem>
-                                        <SelectItem value="bank_transfer">Bank transfer</SelectItem>
+                                        <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
                                         <SelectItem value="card">Card</SelectItem>
                                         <SelectItem value="upi">UPI</SelectItem>
                                         <SelectItem value="other">Other</SelectItem>
@@ -256,7 +256,7 @@ export default function BillDetail() {
                                 onClick={() => recordPayment.mutate()}
                                 disabled={!paymentAmount || recordPayment.isPending}
                             >
-                                {recordPayment.isPending ? "Recording..." : "Record payment"}
+                                {recordPayment.isPending ? "Recording..." : "Record Payment"}
                             </Button>
                         </div>
                     </DialogContent>
@@ -265,7 +265,7 @@ export default function BillDetail() {
 
             {payments && payments.length > 0 && (
                 <div>
-                    <h2 className="text-lg font-medium mb-3">Payment history</h2>
+                    <h2 className="text-lg font-medium mb-3">Payment History</h2>
                     <div className="flex flex-col gap-2">
                         {payments.map((p) => (
                             <div
