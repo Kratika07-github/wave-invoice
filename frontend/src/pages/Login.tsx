@@ -1,5 +1,8 @@
 import { useState } from "react"
-import { ArrowRight, BookOpen, Check, Eye, EyeOff, Lock } from "lucide-react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+import { ArrowRight, BookOpen, Check, Eye, EyeOff, Lock, TriangleAlert } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/lib/auth"
 import { APP_NAME } from "@/lib/config"
@@ -15,29 +18,64 @@ const RECENT = [
     { number: "INV-0004", customer: "Softcom Systems", amount: "$11,780", status: "Paid", tone: "bg-green-100 text-green-700" },
 ]
 
+// What the Sign In form accepts. Messages show under each box.
+const signInSchema = z.object({
+    email: z.string().trim().min(1, "Enter your email").email("Enter a valid email, e.g. name@company.com"),
+    password: z.string().min(1, "Enter your password"),
+})
+type SignInValues = z.infer<typeof signInSchema>
+
+const FIELD = "h-12 w-full rounded-xl border-[1.5px] px-3.5 text-base outline-none focus:ring-4"
+function fieldClass(state: "error" | "ok" | "idle") {
+    if (state === "error") return `${FIELD} border-red-600 ring-4 ring-red-100 focus:ring-red-100`
+    if (state === "ok") return `${FIELD} border-green-600 focus:border-green-600 focus:ring-green-100`
+    return `${FIELD} border-slate-300 focus:border-blue-600 focus:ring-blue-100`
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+    if (!message) return null
+    return (
+        <p id={id} className="mt-1.5 flex items-center gap-1.5 text-sm text-red-700">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            {message}
+        </p>
+    )
+}
+
 export default function Login() {
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
     const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [loading, setLoading] = useState(false)
 
     const { login } = useAuth()
     const navigate = useNavigate()
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault()
+    const {
+        register,
+        handleSubmit,
+        formState: { errors, touchedFields, isSubmitting },
+    } = useForm<SignInValues>({
+        resolver: zodResolver(signInSchema),
+        mode: "onTouched", // check a box when you leave it, then again as you type
+        defaultValues: { email: "", password: "" },
+    })
+
+    const stateOf = (name: keyof SignInValues) => (errors[name] ? "error" : touchedFields[name] ? "ok" : "idle")
+
+    async function onSubmit(values: SignInValues) {
         setError(null)
-        setLoading(true)
         try {
-            await login(email, password)
+            await login(values.email, values.password)
             navigate("/")
-        } catch {
-            setError("Incorrect Email Or Password")
-        } finally {
-            setLoading(false)
+        } catch (e) {
+            const status = (e as { status?: number }).status
+            if (status === undefined || status >= 500) {
+                setError("Can't reach the server. Check your internet or try again in a minute.")
+            } else {
+                setError("Incorrect email or password. Check both and try again.")
+            }
         }
     }
+    const clearServerError = () => error && setError(null)
 
     return (
         <div className="flex min-h-screen bg-white text-slate-900">
@@ -99,31 +137,33 @@ export default function Login() {
                     <h2 className="text-3xl font-bold">Welcome Back</h2>
                     <p className="mt-2 mb-8 text-slate-500">Sign In To Continue Billing</p>
 
-                    <form onSubmit={handleSubmit} className="flex flex-col">
+                    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col">
                         <label htmlFor="email" className="mb-1.5 text-sm font-semibold text-slate-700">
                             Email
                         </label>
                         <input
                             id="email"
                             type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
                             autoComplete="email"
-                            required
-                            className="mb-5 h-12 rounded-xl border-[1.5px] border-slate-300 px-3.5 text-base outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                            aria-invalid={!!errors.email}
+                            aria-describedby={errors.email ? "email-error" : undefined}
+                            className={fieldClass(stateOf("email"))}
+                            {...register("email", { onChange: clearServerError })}
                         />
-                        <label htmlFor="password" className="mb-1.5 text-sm font-semibold text-slate-700">
+                        <FieldError id="email-error" message={errors.email?.message} />
+
+                        <label htmlFor="password" className="mt-5 mb-1.5 text-sm font-semibold text-slate-700">
                             Password
                         </label>
-                        <div className="relative mb-6">
+                        <div className="relative">
                             <input
                                 id="password"
                                 type={showPassword ? "text" : "password"}
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
                                 autoComplete="current-password"
-                                required
-                                className="h-12 w-full rounded-xl border-[1.5px] border-slate-300 pr-12 pl-3.5 text-base outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                aria-invalid={!!errors.password}
+                                aria-describedby={errors.password ? "password-error" : undefined}
+                                className={`${fieldClass(error ? "error" : stateOf("password"))} pr-12`}
+                                {...register("password", { onChange: clearServerError })}
                             />
                             <button
                                 type="button"
@@ -136,18 +176,21 @@ export default function Login() {
                                 {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
                             </button>
                         </div>
+                        <FieldError id="password-error" message={errors.password?.message} />
+
                         {error && (
-                            <p className="-mt-2 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                            <p className="mt-5 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800" role="alert">
+                                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                                 {error}
                             </p>
                         )}
                         <button
                             type="submit"
-                            disabled={loading}
-                            className="flex h-12 items-center justify-center gap-2 rounded-full bg-blue-600 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                            disabled={isSubmitting}
+                            className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-blue-600 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                         >
-                            {loading ? "Signing In..." : "Sign In"}
-                            {!loading && <ArrowRight className="size-4" />}
+                            {isSubmitting ? "Signing In..." : "Sign In"}
+                            {!isSubmitting && <ArrowRight className="size-4" />}
                         </button>
                     </form>
                     <p className="mt-7 flex items-center justify-center gap-1.5 text-sm text-slate-500">

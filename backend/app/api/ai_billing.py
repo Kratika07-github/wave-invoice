@@ -163,16 +163,20 @@ class RejectIn(BaseModel):
 
 @router.post("/reject")
 def reject(payload: RejectIn, db: Session = Depends(get_db), business: Business = Depends(get_current_business)) -> dict:
-    """Throw away an AI invoice. The AI won't make it again (its timesheets
-    are remembered); bill them on Bill from Timesheets if needed."""
+    """Reject an AI invoice: it moves to the Archive, where it can be restored
+    or deleted permanently. The AI won't make it again (its timesheets are
+    remembered); bill them by hand if needed."""
     inv = next((i for i in _awaiting(db, business.id) if i.id == payload.invoice_id), None)
     if inv is None:
         raise HTTPException(status_code=404, detail="This invoice isn't waiting for approval")
-    number = inv.invoice_number
-    from app.api.invoices import purge_invoice
+    from app.models.estimate import Estimate
 
-    purge_invoice(db, inv)  # rejected: gone for good, not to the Archive
-    return {"rejected": number}
+    db.query(Estimate).filter(Estimate.converted_invoice_id == inv.id).update(
+        {Estimate.converted_invoice_id: None}, synchronize_session=False)
+    inv.deleted_at = datetime.now(timezone.utc)  # rejected: to the Archive
+    inv.restored_at = None
+    db.commit()
+    return {"rejected": inv.invoice_number}
 
 
 @router.get("/invoices/{invoice_id}/sources")

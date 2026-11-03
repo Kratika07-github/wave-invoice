@@ -9,7 +9,7 @@ import type { FillSnapshot } from "@/lib/invoice-fill"
 // Shapes of backend/app/api/ai_billing.py (approval part)
 type Source = { id: string; filename: string; doc_type: string; customer_id: string | null }
 
-const INVALIDATE = ["invoices", "invoice-summary", "invoice-full", "ai-pending", "dashboard", "ai-billing"]
+const INVALIDATE = ["invoices", "invoice-summary", "invoice-full", "ai-pending", "dashboard", "ai-billing", "invoices-archived"]
 
 /** Only a draft can wait for approval (a cancelled AI draft is just cancelled). */
 export function isAwaitingApproval(inv: { status: string; fill_source?: FillSnapshot | null }): boolean {
@@ -155,7 +155,7 @@ export function AiApprovalPanel({
                         type="button"
                         disabled={approve.isPending || reject.isPending}
                         onClick={() => {
-                            if (window.confirm("Reject this invoice? The draft is deleted and AI billing won't make it again.")) reject.mutate()
+                            if (window.confirm("Reject this invoice? It moves to the Archive, where you can restore it or delete it permanently. AI billing won't make it again.")) reject.mutate()
                         }}
                         className="inline-flex items-center gap-1.5 rounded-full border-2 border-red-300 px-4 py-1 font-semibold text-red-700 hover:bg-red-50"
                     >

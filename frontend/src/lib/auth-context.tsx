@@ -61,7 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             body: form,
         })
         if (!response.ok) {
-            throw new Error("Login failed")
+            // The status tells the Sign In page "wrong password" (4xx) from "server trouble" (5xx).
+            throw Object.assign(new Error("Login failed"), { status: response.status })
         }
         const data: { access_token: string; token_type: string } = await response.json()
         localStorage.setItem(TOKEN_KEY, data.access_token)
