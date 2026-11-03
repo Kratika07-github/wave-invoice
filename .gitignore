@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+backend/venv/
+backend/.env
+backend/uploads/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+
+# OS / editor
+.DS_Store
+.vscode/
+
+# Secrets and local caches (never push these)
+.env
+.env.*
+!.env.example
+backend/.venv/
+backend/.pytest_cache/
+backend/.ruff_cache/

@@ -1,0 +1,695 @@
+import { useMemo, useState, type ReactNode } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Bot, ChevronDown, RefreshCw, Search } from "lucide-react"
+import { api, apiDownload, apiGet } from "@/lib/api"
+import { useBusiness } from "@/lib/business-context"
+import { formatDate } from "@/lib/format"
+import { formatCurrency } from "@/lib/currency"
+import type { FillSnapshot } from "@/lib/invoice-fill"
+import { isAwaitingApproval } from "@/components/invoices/AiApproval"
+import { ArchivedInvoices, archivedKey, useArchivedInvoices } from "@/components/invoices/ArchivedInvoices"
+import { cn } from "@/lib/utils"
+import { StatusBadge } from "@/components/StatusBadge"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+// ---------------------------------------------------------------------------
+// Types & helpers
+// ---------------------------------------------------------------------------
+
+type Invoice = {
+    id: string
+    customer_id: string
+    invoice_number: string
+    status: string
+    issue_date: string
+    due_date: string
+    total: string
+    amount_paid: string
+    amount_due: string
+    currency?: string
+    fill_source?: FillSnapshot | null
+}
+
+type Customer = { id: string; name: string; company?: string | null }
+
+type Summary = {
+    overdue: string
+    overdue_count: number
+    due_next_30_days: string
+    due_next_30_days_count: number
+    average_days_to_pay: number | null
+    currency: string
+}
+
+type Tab = "unpaid" | "draft" | "all" | "ai" | "archive"
+
+const OPEN_STATUSES = ["sent", "viewed", "partially_paid", "overdue"]
+
+const STATUS_OPTIONS = [
+    { value: "draft", label: "Draft" },
+    { value: "sent", label: "Sent" },
+    { value: "viewed", label: "Viewed" },
+    { value: "partially_paid", label: "Partially paid" },
+    { value: "overdue", label: "Overdue" },
+    { value: "paid", label: "Paid" },
+    { value: "cancelled", label: "Cancelled" },
+]
+
+function todayISO(): string {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+/** The stored status only turns "overdue" when the reminders job runs, so
+ *  derive it from the due date here — same rule the dashboard uses. */
+function displayStatus(inv: Invoice, today: string): string {
+    if (OPEN_STATUSES.includes(inv.status) && parseFloat(inv.amount_due) > 0 && inv.due_date < today) {
+        return "overdue"
+    }
+    return inv.status
+}
+
+function isUnpaid(inv: Invoice): boolean {
+    return OPEN_STATUSES.includes(inv.status) && parseFloat(inv.amount_due) > 0
+}
+
+function daysBetween(fromISO: string, toISO: string): number {
+    const a = new Date(fromISO + "T00:00:00").getTime()
+    const b = new Date(toISO + "T00:00:00").getTime()
+    return Math.round((b - a) / 86_400_000)
+}
+
+function relativeDue(dueISO: string, today: string): { text: string; late: boolean } {
+    const diff = daysBetween(today, dueISO)
+    if (diff === 0) return { text: "Today", late: false }
+    if (diff === 1) return { text: "Tomorrow", late: false }
+    if (diff > 1) return { text: `In ${diff} days`, late: false }
+    if (diff === -1) return { text: "Yesterday", late: true }
+    return { text: `${-diff} days ago`, late: true }
+}
+
+function timeAgo(ms: number): string {
+    const s = Math.max(0, Math.round((Date.now() - ms) / 1000))
+    if (s < 60) return "just now"
+    const m = Math.round(s / 60)
+    return m === 1 ? "1 minute ago" : m < 60 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
+
+export default function Invoices() {
+    const { business } = useBusiness()
+    const queryClient = useQueryClient()
+    const navigate = useNavigate()
+    const today = todayISO()
+
+    const [tab, setTab] = useState<Tab>("unpaid")
+    const [customerId, setCustomerId] = useState("all")
+    const [status, setStatus] = useState("all")
+    const [from, setFrom] = useState("")
+    const [to, setTo] = useState("")
+    const [search, setSearch] = useState("")
+
+    const invoicesQuery = useQuery({
+        queryKey: ["invoices", business?.id],
+        queryFn: async () => {
+            const { data, error } = await api.GET("/api/businesses/{business_id}/invoices", {
+                params: { path: { business_id: business!.id } },
+            })
+            if (error) throw new Error("Failed to load invoices")
+            return data as unknown as Invoice[]
+        },
+        enabled: !!business,
+        staleTime: 0, // always refetch when you come back after recording a payment
+    })
+
+    const customersQuery = useQuery({
+        queryKey: ["customers", business?.id],
+        queryFn: async () => {
+            const { data, error } = await api.GET("/api/businesses/{business_id}/customers", {
+                params: { path: { business_id: business!.id } },
+            })
+            if (error) throw new Error("Failed to load customers")
+            return data as unknown as Customer[]
+        },
+        enabled: !!business,
+    })
+
+    const summaryQuery = useQuery({
+        queryKey: ["invoice-summary", business?.id],
+        queryFn: () => apiGet<Summary>(`/api/businesses/${business!.id}/invoices/summary`),
+        enabled: !!business,
+        staleTime: 0,
+    })
+
+    const customerName = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const c of customersQuery.data ?? []) map.set(c.id, c.company || c.name)
+        return (id: string) => map.get(id) ?? "—"
+    }, [customersQuery.data])
+
+    const activeFilters = [customerId !== "all", status !== "all", !!from || !!to, !!search.trim()].filter(Boolean).length
+
+    const filtered = useMemo(() => {
+        const q = search.trim().toLowerCase()
+        return (invoicesQuery.data ?? []).filter((inv) => {
+            if (customerId !== "all" && inv.customer_id !== customerId) return false
+            if (status !== "all" && displayStatus(inv, today) !== status) return false
+            if (from && inv.issue_date < from) return false
+            if (to && inv.issue_date > to) return false
+            if (q && !inv.invoice_number.toLowerCase().includes(q)) return false
+            return true
+        })
+    }, [invoicesQuery.data, customerId, status, from, to, search, today])
+
+    // AI-made invoices waiting for approval aren't real invoices yet: they only
+    // show under the AI line, never in Unpaid / Draft / All invoices.
+    const aiWaiting = filtered.filter(isAwaitingApproval)
+    const aiCount = (invoicesQuery.data ?? []).filter(isAwaitingApproval).length
+    const regular = filtered.filter((i) => !isAwaitingApproval(i))
+    const unpaid = regular.filter(isUnpaid).sort((a, b) => a.due_date.localeCompare(b.due_date))
+    const drafts = regular.filter((i) => i.status === "draft")
+    const byNewest = (a: Invoice, b: Invoice) =>
+        b.issue_date.localeCompare(a.issue_date) || b.invoice_number.localeCompare(a.invoice_number)
+    const rows =
+        tab === "ai"
+            ? [...aiWaiting].sort(byNewest)
+            : tab === "unpaid"
+              ? unpaid
+              : tab === "draft"
+                ? [...drafts].sort(byNewest)
+                : [...regular].sort(byNewest)
+
+    const archivedQuery = useArchivedInvoices(business?.id)
+    const archivedCount = archivedQuery.data?.length ?? 0
+    const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ["invoices", business?.id] })
+        queryClient.invalidateQueries({ queryKey: ["invoice-summary", business?.id] })
+        queryClient.invalidateQueries({ queryKey: archivedKey(business?.id) })
+    }
+
+    const duplicate = useMutation({
+        mutationFn: async (invoiceId: string) => {
+            const { data, error } = await api.POST("/api/businesses/{business_id}/invoices/{invoice_id}/duplicate", {
+                params: { path: { business_id: business!.id, invoice_id: invoiceId } },
+            })
+            if (error || !data) throw new Error("Failed to duplicate invoice")
+            return data as unknown as Invoice
+        },
+        onSuccess: (copy) => {
+            refresh()
+            navigate(`/sales/invoices/${copy.id}`)
+        },
+        onError: () => alert("Couldn't duplicate this invoice."),
+    })
+
+    const remove = useMutation({
+        mutationFn: async (invoiceId: string) => {
+            const { error } = await api.DELETE("/api/businesses/{business_id}/invoices/{invoice_id}", {
+                params: { path: { business_id: business!.id, invoice_id: invoiceId } },
+            })
+            if (error) throw new Error("Failed to delete invoice")
+        },
+        onSuccess: refresh,
+        onError: () => alert("Couldn't delete this invoice. An invoice with payments recorded can't be deleted: cancel it instead."),
+    })
+
+    async function downloadPdf(inv: Invoice) {
+        try {
+            await apiDownload(`/api/businesses/${business!.id}/invoices/${inv.id}/pdf`, undefined, `${inv.invoice_number}.pdf`)
+        } catch {
+            alert("Couldn't download the PDF.")
+        }
+    }
+
+    function clearFilters() {
+        setCustomerId("all")
+        setStatus("all")
+        setFrom("")
+        setTo("")
+        setSearch("")
+    }
+
+    if (!business) return null
+
+    const hasAnyInvoices = (invoicesQuery.data?.length ?? 0) > 0
+
+    return (
+        <div>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Invoices</h1>
+                <Link
+                    to="/sales/invoices/new"
+                    className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
+                >
+                    Create an invoice
+                </Link>
+            </div>
+
+            <SummaryStrip
+                summary={summaryQuery.data}
+                loading={summaryQuery.isLoading}
+                updatedAt={Math.max(summaryQuery.dataUpdatedAt, invoicesQuery.dataUpdatedAt)}
+                onRefresh={refresh}
+                refreshing={summaryQuery.isFetching || invoicesQuery.isFetching}
+            />
+
+            {/* Filters */}
+            <div className="mt-10 mb-3 flex items-center gap-2 text-sm text-slate-700">
+                <span className="flex size-7 items-center justify-center rounded-full border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-800">
+                    {activeFilters}
+                </span>
+                active filters
+                {activeFilters > 0 && (
+                    <button type="button" onClick={clearFilters} className="ml-2 font-medium text-blue-700 hover:underline">
+                        Clear filters
+                    </button>
+                )}
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1.4fr_1.1fr]">
+                <FilterSelect
+                    value={customerId}
+                    onChange={setCustomerId}
+                    allLabel="All customers"
+                    options={(customersQuery.data ?? []).map((c) => ({ value: c.id, label: c.company || c.name }))}
+                />
+                <FilterSelect value={status} onChange={setStatus} allLabel="All statuses" options={STATUS_OPTIONS} />
+                <div className="flex h-11 overflow-hidden rounded-lg border border-slate-300 bg-white">
+                    <DateField value={from} onChange={setFrom} placeholder="From" max={to || undefined} />
+                    <div className="w-px bg-slate-300" />
+                    <DateField value={to} onChange={setTo} placeholder="To" min={from || undefined} />
+                </div>
+                <div className="flex h-11 overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-200">
+                    <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Enter invoice #"
+                        aria-label="Search by invoice number"
+                        className="min-w-0 flex-1 px-3 text-base outline-none placeholder:text-slate-400 placeholder:italic"
+                    />
+                    <span className="flex w-11 items-center justify-center bg-slate-100 text-slate-600">
+                        <Search className="size-4" />
+                    </span>
+                </div>
+            </div>
+
+            {/* Tabs */}
+            <div className="relative my-8 flex justify-center">
+                <div className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
+                <div role="tablist" className="relative flex max-w-full overflow-x-auto rounded-xl bg-blue-50 p-1">
+                    <TabButton active={tab === "unpaid"} onClick={() => setTab("unpaid")} label="Unpaid" count={unpaid.length} />
+                    <TabButton active={tab === "draft"} onClick={() => setTab("draft")} label="Draft" count={drafts.length} />
+                    <TabButton active={tab === "all"} onClick={() => setTab("all")} label="All invoices" />
+                    <TabButton
+                        active={tab === "archive"}
+                        onClick={() => setTab("archive")}
+                        label="Archive"
+                        count={archivedCount > 0 ? archivedCount : undefined}
+                    />
+                </div>
+            </div>
+
+            {(aiCount > 0 || tab === "ai") && (
+                <button
+                    type="button"
+                    onClick={() => setTab(tab === "ai" ? "unpaid" : "ai")}
+                    aria-pressed={tab === "ai"}
+                    className={cn(
+                        "-mt-4 mb-6 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
+                        tab === "ai" ? "border-blue-300 bg-blue-50" : "border-blue-200 bg-white hover:bg-blue-50"
+                    )}
+                >
+                    <Bot className="size-5 shrink-0 text-blue-700" />
+                    <span className="font-semibold text-blue-950">
+                        {aiCount} {aiCount === 1 ? "invoice" : "invoices"} created by AI · awaiting your approval
+                    </span>
+                    <span className="ml-auto font-semibold text-blue-700">{tab === "ai" ? "Back to invoices" : "View"}</span>
+                </button>
+            )}
+
+            {tab === "archive" && business && <ArchivedInvoices businessId={business.id} />}
+
+            {tab !== "archive" && invoicesQuery.isLoading && <div className="h-48 animate-pulse rounded-lg bg-slate-100" />}
+            {tab !== "archive" && invoicesQuery.isError && <p className="text-center text-red-600">Failed to load invoices.</p>}
+
+            {tab !== "archive" && invoicesQuery.data && !hasAnyInvoices && (
+                <div className="flex flex-col items-center py-12 text-center">
+                    <h2 className="mb-2 text-xl font-semibold text-slate-900">Get paid fast.</h2>
+                    <p className="mb-6 text-slate-700">Send professional invoices and keep track of who owes you, all in one place.</p>
+                    <Link
+                        to="/sales/invoices/new"
+                        className="rounded-full border-2 border-blue-600 px-6 py-2.5 font-semibold text-blue-700 hover:bg-blue-50"
+                    >
+                        Create your first invoice
+                    </Link>
+                </div>
+            )}
+
+            {tab !== "archive" && hasAnyInvoices && rows.length === 0 && (
+                <div className="py-12 text-center text-slate-600">
+                    {activeFilters > 0 ? (
+                        <>
+                            No invoices match these filters.{" "}
+                            <button type="button" onClick={clearFilters} className="font-medium text-blue-700 hover:underline">
+                                Clear filters
+                            </button>
+                        </>
+                    ) : tab === "unpaid" ? (
+                        "Nothing unpaid. Every sent invoice has been paid."
+                    ) : tab === "ai" ? (
+                        "No AI invoices are waiting for approval."
+                    ) : tab === "all" ? (
+                        "No invoices yet."
+                    ) : (
+                        "No draft invoices."
+                    )}
+                </div>
+            )}
+
+            {tab !== "archive" && rows.length > 0 && (
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-sm">
+                        <thead>
+                            <tr className="border-b-2 border-slate-200 text-left text-slate-700">
+                                <th className="py-3 pr-3 font-semibold">Status</th>
+                                {tab === "unpaid" && <th className="py-3 pr-3 font-semibold">Due</th>}
+                                <th className="py-3 pr-3 font-semibold">Date</th>
+                                <th className="py-3 pr-3 font-semibold">Number</th>
+                                <th className="py-3 pr-3 font-semibold">Customer</th>
+                                {tab !== "unpaid" && <th className="py-3 pr-3 text-right font-semibold">Total</th>}
+                                {tab !== "draft" && tab !== "ai" && <th className="py-3 pr-3 text-right font-semibold">Amount due</th>}
+                                <th className="py-3 text-right font-semibold">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((inv) => {
+                                const shown = displayStatus(inv, today)
+                                const due = relativeDue(inv.due_date, today)
+                                return (
+                                    <tr
+                                        key={inv.id}
+                                        onClick={() => navigate(`/sales/invoices/${inv.id}`)}
+                                        className="cursor-pointer border-b border-slate-200 hover:bg-slate-50"
+                                    >
+                                        <td className="py-3.5 pr-3">
+                                            {tab === "ai" ? (
+                                                <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-blue-800">
+                                                    To approve
+                                                </span>
+                                            ) : (
+                                                <StatusBadge status={shown} />
+                                            )}
+                                        </td>
+                                        {tab === "unpaid" && (
+                                            <td className={cn("py-3.5 pr-3", due.late ? "font-medium text-red-700" : "text-slate-700")}>
+                                                {due.text}
+                                            </td>
+                                        )}
+                                        <td className="py-3.5 pr-3 text-slate-700">{formatDate(inv.issue_date)}</td>
+                                        <td className="py-3.5 pr-3 font-medium text-slate-900">
+                                            {inv.invoice_number}
+                                        </td>
+                                        <td className="max-w-56 truncate py-3.5 pr-3 text-slate-900">{customerName(inv.customer_id)}</td>
+                                        {tab !== "unpaid" && (
+                                            <td className="py-3.5 pr-3 text-right tabular-nums">{formatCurrency(inv.total, inv.currency ?? "INR")}</td>
+                                        )}
+                                        {tab !== "draft" && tab !== "ai" && (
+                                            <td className="py-3.5 pr-3 text-right font-medium tabular-nums">{formatCurrency(inv.amount_due, inv.currency ?? "INR")}</td>
+                                        )}
+                                        <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                                            <RowActions
+                                                invoice={inv}
+                                                onView={() => navigate(`/sales/invoices/${inv.id}`)}
+                                                onRecordPayment={() => navigate(`/sales/invoices/${inv.id}?pay=1`)}
+                                                onPdf={() => downloadPdf(inv)}
+                                                onDuplicate={() => duplicate.mutate(inv.id)}
+                                                onDelete={() => {
+                                                    const what = inv.status === "draft" ? "draft" : "invoice"
+                                                    if (
+                                                        window.confirm(
+                                                            `Delete ${what} ${inv.invoice_number}? It moves to the Archive, where you can restore it or delete it permanently.`
+                                                        )
+                                                    ) {
+                                                        remove.mutate(inv.id)
+                                                    }
+                                                }}
+                                            />
+                                        </td>
+                                    </tr>
+                                )
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+function SummaryStrip({
+    summary,
+    loading,
+    updatedAt,
+    onRefresh,
+    refreshing,
+}: {
+    summary?: Summary
+    loading: boolean
+    updatedAt: number
+    onRefresh: () => void
+    refreshing: boolean
+}) {
+    const money = (v?: string) => {
+        if (loading || !summary) return <span className="text-slate-300">—</span>
+        return (
+            <>
+                {formatCurrency(v ?? "0", summary.currency)}
+                <span className="ml-1 text-sm font-normal text-slate-600">{summary.currency}</span>
+            </>
+        )
+    }
+    return (
+        <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+            <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+                <Stat label="Overdue" hint={summary ? `${summary.overdue_count} invoice${summary.overdue_count === 1 ? "" : "s"}` : undefined}>
+                    {money(summary?.overdue)}
+                </Stat>
+                <Stat
+                    label="Due within next 30 days"
+                    hint={summary ? `${summary.due_next_30_days_count} invoice${summary.due_next_30_days_count === 1 ? "" : "s"}` : undefined}
+                >
+                    {money(summary?.due_next_30_days)}
+                </Stat>
+                <Stat label="Average time to get paid" hint="Invoices paid in the last 12 months">
+                    {loading || !summary ? (
+                        <span className="text-slate-300">—</span>
+                    ) : (
+                        <>
+                            {summary.average_days_to_pay ?? 0}
+                            <span className="ml-1 text-sm font-normal text-slate-600">days</span>
+                        </>
+                    )}
+                </Stat>
+                <Stat label="Upcoming payout" align="end">
+                    <span
+                        className="cursor-help border-b-2 border-dotted border-slate-500"
+                        title="Payouts appear here once online payments are turned on."
+                    >
+                        None
+                    </span>
+                </Stat>
+            </div>
+            <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                    Last updated {updatedAt ? timeAgo(updatedAt) : "—"}.
+                    <button type="button" onClick={onRefresh} aria-label="Refresh" className="text-blue-700 hover:text-blue-800">
+                        <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+                    </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 rounded-full bg-blue-50 px-4 py-2 text-sm text-slate-700">
+                    <span className="flex gap-1">
+                        {["UPI", "Cards", "Netbanking"].map((m) => (
+                            <span key={m} className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                {m}
+                            </span>
+                        ))}
+                    </span>
+                    Invoices get paid faster with online payments.
+                    <span className="font-semibold text-blue-700" title="Online payments are coming soon">
+                        Turn on Payments <span className="text-xs font-normal text-slate-500">(coming soon)</span>
+                    </span>
+                </div>
+            </div>
+        </section>
+    )
+}
+
+function Stat({
+    label,
+    hint,
+    align,
+    children,
+}: {
+    label: string
+    hint?: string
+    align?: "end"
+    children: ReactNode
+}) {
+    return (
+        <div className={cn(align === "end" && "lg:text-right")} title={hint}>
+            <div className="mb-2 text-sm font-semibold text-slate-700">{label}</div>
+            <div className="text-2xl font-medium tabular-nums text-slate-900 sm:text-3xl">{children}</div>
+        </div>
+    )
+}
+
+function FilterSelect({
+    value,
+    onChange,
+    allLabel,
+    options,
+}: {
+    value: string
+    onChange: (v: string) => void
+    allLabel: string
+    options: { value: string; label: string }[]
+}) {
+    return (
+        <Select value={value} onValueChange={onChange}>
+            <SelectTrigger
+                className={cn("h-11! w-full border-slate-300 bg-white text-base", value === "all" && "text-slate-400 italic")}
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+                <SelectItem value="all">{allLabel}</SelectItem>
+                {options.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    )
+}
+
+function DateField({
+    value,
+    onChange,
+    placeholder,
+    min,
+    max,
+}: {
+    value: string
+    onChange: (v: string) => void
+    placeholder: string
+    min?: string
+    max?: string
+}) {
+    return (
+        <label className="relative flex min-w-0 flex-1 items-center">
+            {!value && (
+                <span className="pointer-events-none absolute left-3 text-base text-slate-400 italic">{placeholder}</span>
+            )}
+            <Input
+                type="date"
+                value={value}
+                min={min}
+                max={max}
+                aria-label={placeholder}
+                onChange={(e) => onChange(e.target.value)}
+                className={cn("h-full rounded-none border-0 bg-transparent px-3 shadow-none focus-visible:ring-0", !value && "text-transparent")}
+            />
+        </label>
+    )
+}
+
+function TabButton({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
+    return (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={onClick}
+            className={cn(
+                "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-base whitespace-nowrap transition-colors sm:px-5",
+                active ? "bg-white font-semibold text-blue-950 shadow-sm" : "text-blue-900 hover:bg-blue-100"
+            )}
+        >
+            {label}
+            {count !== undefined && (
+                <span className="flex min-w-6 items-center justify-center rounded-full border border-blue-900 px-1.5 text-xs font-semibold">
+                    {count}
+                </span>
+            )}
+        </button>
+    )
+}
+
+function RowActions({
+    invoice,
+    onView,
+    onRecordPayment,
+    onPdf,
+    onDuplicate,
+    onDelete,
+}: {
+    invoice: Invoice
+    onView: () => void
+    onRecordPayment: () => void
+    onPdf: () => void
+    onDuplicate: () => void
+    onDelete: () => void
+}) {
+    const unpaid = isUnpaid(invoice)
+    const isDraft = invoice.status === "draft"
+    // Sent / cancelled invoices can be deleted too while no payment is recorded.
+    const canDelete = isDraft || (Number(invoice.amount_paid || 0) === 0 && !["paid", "partially_paid"].includes(invoice.status))
+    const primary = unpaid
+        ? { label: "Record a payment", run: onRecordPayment }
+        : { label: isDraft ? "Review" : "View", run: onView }
+
+    return (
+        <div className="inline-flex overflow-hidden rounded-full border border-blue-600 text-sm font-medium text-blue-700">
+            <button type="button" onClick={primary.run} className="px-4 py-1.5 whitespace-nowrap hover:bg-blue-50">
+                {primary.label}
+            </button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button type="button" aria-label="More actions" className="border-l border-blue-600 px-2 hover:bg-blue-50">
+                        <ChevronDown className="size-4" />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onSelect={onView}>View</DropdownMenuItem>
+                    {unpaid && <DropdownMenuItem onSelect={onRecordPayment}>Record a payment</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={onPdf}>Download PDF</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onDuplicate}>Duplicate</DropdownMenuItem>
+                    {canDelete && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={onDelete} className="text-red-600 focus:text-red-700">
+                                Delete
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
+}

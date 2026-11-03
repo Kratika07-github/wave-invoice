@@ -1,0 +1,66 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api import (
+    auth, businesses, customers, estimates, invoices,
+    payments, products_services, recurring_invoices, reminders,
+    vendors, bills, bill_payments, receipts, dashboard, statements, sales_taxes, invoice_attachments,
+    customer_documents, exchange_rates, billing_runs, document_inbox, ai_billing, email_intake,
+)
+from app.core.config import settings
+
+app = FastAPI(title=settings.app_name)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth.router)
+app.include_router(businesses.router)
+app.include_router(customers.router)
+app.include_router(products_services.router)
+app.include_router(invoices.router)
+app.include_router(estimates.router)
+app.include_router(recurring_invoices.router)
+app.include_router(payments.router)
+app.include_router(reminders.router)
+app.include_router(vendors.router)        # NEW
+app.include_router(bills.router)          # NEW
+app.include_router(bill_payments.router)  # NEW
+app.include_router(receipts.router)       # NEW
+app.include_router(dashboard.router)
+app.include_router(statements.router)
+app.include_router(sales_taxes.router)
+app.include_router(invoice_attachments.router)
+app.include_router(invoice_attachments.estimate_router)
+app.include_router(customer_documents.router)
+app.include_router(customer_documents.counts_router)
+app.include_router(exchange_rates.router)
+app.include_router(billing_runs.router)
+app.include_router(document_inbox.router)
+app.include_router(ai_billing.router)
+app.include_router(email_intake.router)
+
+
+@app.on_event("startup")
+def _start_email_intake() -> None:
+    # Timesheets by email: checks the mailbox in the background (only when
+    # IMAP_HOST / IMAP_USER / IMAP_PASSWORD are set in .env).
+    from app.core.email_intake import start_poller
+
+    start_poller()
+
+
+@app.on_event("shutdown")
+def _stop_email_intake() -> None:
+    from app.core.email_intake import stop_poller
+
+    stop_poller()
+
+
+@app.get("/api/health")
+def health_check() -> dict[str, str]:
+    return {"status": "ok", "app": settings.app_name}
