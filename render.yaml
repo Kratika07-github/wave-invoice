@@ -12,6 +12,7 @@
 databases:
   - name: wave-invoice-db
     plan: free
+    region: singapore
     databaseName: invoice_app
     user: invoice_app
 
@@ -20,6 +21,7 @@ services:
     name: wave-invoice-api
     runtime: python
     plan: free
+    region: singapore
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     # Migrations run on every start, so a new deploy brings the database up to date.
