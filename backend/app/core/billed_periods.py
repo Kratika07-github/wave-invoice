@@ -36,12 +36,18 @@ def business_billing_lock(business_id: uuid.UUID):
             conn.close()
 
 
-_OT = re.compile(r"^overtime\s*[–-]\s*", re.IGNORECASE)
+# an overtime line: "Overtime – X" (older invoices) or "X — overtime"
+_OT = re.compile(r"^overtime\s*[–—-]\s*|\s*[–—-]\s*overtime$", re.IGNORECASE)
+
+
+def person_of(name: str) -> str:
+    """The consultant a line is for: "X — overtime" and "Overtime – X" are both X."""
+    return _OT.sub("", str(name or "")).strip()
 
 
 def _people(names) -> set[str]:
-    """Consultant names on the lines ("Overtime – X" counts as X)."""
-    return {" ".join(_OT.sub("", str(n or "")).lower().split()) for n in names if str(n or "").strip()}
+    """Consultant names on the lines (an overtime line counts as its person)."""
+    return {" ".join(person_of(n).lower().split()) for n in names if str(n or "").strip()}
 
 
 def overlapping_invoice(db: Session, business_id: uuid.UUID, customer_id: uuid.UUID | str, label: str,

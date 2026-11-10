@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Numeric, String
@@ -30,4 +30,4 @@ class SalesTax(Base):
     show_tax_number: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     rate: Mapped[Decimal] = mapped_column(Numeric(7, 4), nullable=False)  # percent, e.g. 18.0000
     archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

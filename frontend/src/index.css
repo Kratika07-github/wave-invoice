@@ -157,3 +157,122 @@
     cursor: not-allowed;
   }
 }
+
+/* Chat assistant: the waving help-desk person, greeting bubble and panel motion
+   (components/assistant). Plain CSS so it sits outside Tailwind's layers. */
+.asst-blink { transform-box: fill-box; transform-origin: center; animation: asst-blink 3.8s infinite; }
+.asst-breathe { transform-box: view-box; transform-origin: 60px 120px; animation: asst-breathe 4s ease-in-out infinite; }
+.asst-arm { transform-box: view-box; transform-origin: 86px 92px; }
+.asst-waving .asst-arm { animation: asst-wave 1.3s ease-in-out 2, asst-wave 1.3s ease-in-out 7s 1; }
+.asst-pop { transform-origin: 0 100%; animation: asst-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.asst-bubble-pop { transform-origin: 90% 100%; animation: asst-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.asst-rise { animation: asst-rise 0.35s ease-out both; }
+.asst-grow { transform-origin: 100% 100%; animation: asst-grow 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.asst-shrink { transform-origin: 100% 100%; animation: asst-shrink 0.18s ease-in both; }
+.asst-nudge { animation: asst-nudge 0.9s ease-in-out 2; }
+
+/* Walk-in doll (after sign-in) and the speech-bubble chat opening */
+.asst-legL, .asst-legR, .asst-darm, .asst-dbreathe { transform-box: view-box; }
+.asst-legL { transform-origin: 62px 128px; }
+.asst-legR { transform-origin: 78px 128px; }
+.asst-darm { transform-origin: 92px 100px; }
+.asst-dbreathe { transform-origin: 70px 170px; animation: asst-breathe 3.4s ease-in-out infinite; }
+.asst-walking .asst-legL { animation: asst-stepL 0.45s ease-in-out infinite; }
+.asst-walking .asst-legR { animation: asst-stepR 0.45s ease-in-out infinite; }
+.asst-walking .asst-dbody { animation: asst-bob 0.225s ease-in-out infinite alternate; }
+.asst-dwaving .asst-darm { animation: asst-wave 1.1s ease-in-out 3; }
+.asst-walk-in { animation: asst-walk-in 1.7s linear both; }
+.asst-hop-in { animation: asst-hop-in 0.65s cubic-bezier(0.5, 0, 0.8, 0.4) both; }
+.asst-fade-out { animation: asst-fade-out 0.25s ease-in both; }
+.asst-icon-pop { animation: asst-icon-pop 0.65s ease-out both; }
+.asst-bubble-open { transform-origin: 88% 107%; animation: asst-bubble-open 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.asst-bubble-close { transform-origin: 88% 107%; animation: asst-bubble-close 0.22s ease-in both; }
+.asst-morph-open { transform-origin: 85% 110%; animation: asst-morph-open 0.9s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+.asst-morph-close { transform-origin: 85% 110%; animation: asst-morph-close 0.45s ease-in both; }
+.asst-morph-open .asst-morph-tail { transform-origin: 100% 0; animation: asst-tail-open 0.9s ease-out both; }
+.asst-morph-close .asst-morph-tail { transform-origin: 100% 0; animation: asst-tail-open 0.45s ease-in reverse both; }
+.asst-sign-carry { transform-origin: 50% 160%; animation: asst-sign-carry 0.45s ease-in-out infinite alternate; }
+.asst-sign-up { transform-origin: 50% 160%; animation: asst-sign-up 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both, asst-sign-sway 2.4s ease-in-out 0.7s infinite; }
+/* the round chat button: his face inside a turning colour ring with a soft glow */
+.asst-fab { box-shadow: 0 0 22px 2px rgba(124, 58, 237, 0.45), 0 14px 30px -8px rgba(15, 23, 42, 0.45); transition: transform 0.15s; }
+.asst-fab:hover { transform: scale(1.06); }
+.asst-fab-ring { background: conic-gradient(from 0deg, #2563eb, #7c3aed, #ec4899, #f59e0b, #2563eb); animation: asst-spin 3s linear infinite; }
+.asst-photo-blink { opacity: 0; animation: asst-photo-blink 4.6s steps(1, end) 1.2s infinite; }
+/* sign-in greeting: he leans in from the right edge, waves, and slides back out */
+.asst-lean-in { transform-origin: 100% 100%; animation: asst-lean-in 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.asst-lean-out { transform-origin: 100% 100%; animation: asst-lean-out 0.5s ease-in both; }
+.asst-stand-hand { transform-origin: 13.8% 83.3%; }
+.asst-stand-fade { -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 97%); mask-image: linear-gradient(to bottom, #000 72%, transparent 97%); }
+.asst-stand-waving .asst-stand-hand { animation: asst-hi-wave 1.5s ease-in-out 3; }
+.asst-hi-hand { transform-origin: 11% 83.7%; animation: asst-hi-wave 1.5s ease-in-out 0.5s 3, asst-hi-wave 1.5s ease-in-out 8s 1; }
+.asst-panel-in section > * { animation: asst-panel-in 0.2s ease-out both; }
+
+@keyframes asst-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes asst-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012); } }
+@keyframes asst-wave {
+    0%, 100% { transform: rotate(0); } 15% { transform: rotate(-18deg); } 35% { transform: rotate(12deg); }
+    55% { transform: rotate(-16deg); } 75% { transform: rotate(8deg); }
+}
+@keyframes asst-pop { 0% { transform: scale(0.6) translateY(8px); opacity: 0; } 70% { transform: scale(1.03); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes asst-rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes asst-grow { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes asst-shrink { from { transform: scale(1); opacity: 1; } to { transform: scale(0.4); opacity: 0; } }
+@keyframes asst-stepL { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-14deg); } }
+@keyframes asst-stepR { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes asst-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes asst-walk-in { from { transform: translateX(240px); } to { transform: translateX(0); } }
+@keyframes asst-hop-in { from { transform: none; opacity: 1; } to { transform: translate(84px, 24px) scale(0.25); opacity: 0; } }
+@keyframes asst-fade-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.9); } }
+@keyframes asst-icon-pop {
+    0% { transform: translateY(20px) scale(0.3); opacity: 0; } 45% { transform: translateY(-30px) scale(1.15); opacity: 1; }
+    65%, 85% { transform: translateY(-22px) scale(1); opacity: 1; } 100% { transform: translateY(-34px) scale(2.2); opacity: 0; }
+}
+@keyframes asst-bubble-open {
+    0% { transform: translateY(30px) scale(0.12); opacity: 0; } 70% { transform: translateY(-12px) scale(1.02); opacity: 1; }
+    86% { transform: translateY(3px) scale(0.995); opacity: 1; } 100% { transform: none; opacity: 1; }
+}
+@keyframes asst-bubble-close { from { transform: none; opacity: 1; } to { transform: translateY(24px) scale(0.12); opacity: 0; } }
+/* small round speech bubble (button-sized) -> rises -> grows into the chat window */
+@keyframes asst-morph-open {
+    0% { width: 52px; height: 52px; border-radius: 50%; border-color: #2563eb; transform: translateY(20px) scale(0.4); opacity: 0; }
+    18% { width: 52px; height: 52px; border-radius: 50%; border-color: #2563eb; transform: translateY(-16px) scale(1.12); opacity: 1; }
+    32% { width: 52px; height: 52px; border-radius: 50%; border-color: #2563eb; transform: translateY(-6px) scale(1); opacity: 1; }
+    86% { width: 408px; height: min(652px, calc(100dvh - 46px)); border-radius: 26px 26px 6px 26px; border-color: rgba(37, 99, 235, 0); transform: none; opacity: 1; }
+    100% { width: 400px; height: min(640px, calc(100dvh - 58px)); border-radius: 24px 24px 6px 24px; border-color: rgba(37, 99, 235, 0); transform: none; opacity: 1; }
+}
+@keyframes asst-morph-close {
+    0% { width: 400px; height: min(640px, calc(100dvh - 58px)); border-radius: 24px 24px 6px 24px; border-color: rgba(37, 99, 235, 0); transform: none; opacity: 1; }
+    65% { width: 52px; height: 52px; border-radius: 50%; border-color: #2563eb; transform: none; opacity: 1; }
+    100% { width: 52px; height: 52px; border-radius: 50%; border-color: #2563eb; transform: translateY(20px) scale(0.3); opacity: 0; }
+}
+@keyframes asst-tail-open {
+    0%, 32% { transform: scale(0.5); color: #2563eb; }
+    86%, 100% { transform: scale(1); color: rgba(15, 23, 42, 0.1); }
+}
+@keyframes asst-sign-carry { from { transform: rotate(-5deg) translateY(10px); } to { transform: rotate(-2deg) translateY(12px); } }
+@keyframes asst-sign-up { from { transform: rotate(-5deg) translateY(12px); } 60% { transform: rotate(3deg) translateY(-6px); } to { transform: rotate(0) translateY(0); } }
+@keyframes asst-sign-sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg); } }
+@keyframes asst-spin { to { transform: rotate(360deg); } }
+@keyframes asst-photo-blink { 0%, 100% { opacity: 0; } 96% { opacity: 1; } 99% { opacity: 0; } }
+@keyframes asst-lean-in { from { transform: translateX(120%) rotate(-10deg); } 75% { transform: translateX(-4%) rotate(-8deg); } to { transform: rotate(-8deg); } }
+@keyframes asst-lean-out { from { transform: rotate(-8deg); } to { transform: translateX(120%) rotate(-10deg); } }
+@keyframes asst-hi-wave {
+    0%, 100% { transform: rotate(0); } 18% { transform: rotate(-9deg); } 38% { transform: rotate(7deg); }
+    58% { transform: rotate(-7deg); } 78% { transform: rotate(4deg); }
+}
+@keyframes asst-panel-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes asst-nudge { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } 60% { transform: translateY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .asst-blink, .asst-breathe, .asst-waving .asst-arm, .asst-pop, .asst-bubble-pop, .asst-rise, .asst-grow, .asst-shrink, .asst-nudge,
+    .asst-dbreathe, .asst-walking .asst-legL, .asst-walking .asst-legR, .asst-walking .asst-dbody, .asst-dwaving .asst-darm,
+    .asst-walk-in, .asst-hop-in, .asst-fade-out, .asst-icon-pop, .asst-bubble-open, .asst-bubble-close,
+    .asst-morph-open, .asst-morph-close, .asst-morph-tail, .asst-panel-in section > *, .asst-sign-carry, .asst-sign-up, .asst-hi-hand, .asst-photo-blink, .asst-fab-ring, .asst-lean-in, .asst-lean-out, .asst-stand-waving .asst-stand-hand {
+        animation: none !important;
+    }
+}
+
+/* Notification pop-ups (top right) */
+.notif-toast { animation: notif-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes notif-in { from { opacity: 0; transform: translateX(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .notif-toast { animation: none; } }

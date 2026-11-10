@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Archive, Bot, ChevronDown, RefreshCw, Search } from "lucide-react"
 import { api, apiDownload, apiGet } from "@/lib/api"
@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/currency"
 import type { FillSnapshot } from "@/lib/invoice-fill"
 import { isAwaitingApproval } from "@/components/invoices/AiApproval"
 import { ArchivedInvoices, archivedKey, dateRange, matchesArchived, useArchivedInvoices } from "@/components/invoices/ArchivedInvoices"
+import { PaymentRemindersButton, PaymentRemindersDialog } from "@/components/invoices/PaymentReminders"
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "@/components/StatusBadge"
 import { ConfirmDialog, ConfirmNote, InvoiceSummaryCard } from "@/components/ConfirmDialog"
@@ -137,6 +138,15 @@ export default function Invoices() {
     const queryClient = useQueryClient()
     const navigate = useNavigate()
     const today = todayISO()
+    const [params, setParams] = useSearchParams()
+    const [remindersOpen, setRemindersOpenRaw] = useState(params.get("reminders") === "1")
+    const setRemindersOpen = (o: boolean) => {
+        setRemindersOpenRaw(o)
+        if (!o && params.get("reminders")) {
+            params.delete("reminders")
+            setParams(params, { replace: true })
+        }
+    }
 
     const [selTab, setTab] = useState<Tab>("unpaid")
     const [customerId, setCustomerId] = useState("all")
@@ -314,13 +324,17 @@ export default function Invoices() {
         <div>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Invoices</h1>
-                <Link
-                    to="/sales/invoices/new"
-                    className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
-                >
-                    Create An Invoice
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                    <PaymentRemindersButton base={`/api/businesses/${business.id}`} onClick={() => setRemindersOpen(true)} />
+                    <Link
+                        to="/sales/invoices/new"
+                        className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
+                    >
+                        Create An Invoice
+                    </Link>
+                </div>
             </div>
+            <PaymentRemindersDialog open={remindersOpen} onOpenChange={setRemindersOpen} base={`/api/businesses/${business.id}`} />
 
             <SummaryStrip
                 summary={summaryQuery.data}

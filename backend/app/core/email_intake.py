@@ -417,6 +417,16 @@ def ingest_message(db: Session, intake, raw: bytes, fallback_id: str, mailbox: s
             entry.status = "taken"
         elif not_taken:
             entry.status = "not_taken"
+        if not_taken:  # the bell: files that looked like timesheets but weren't taken ("Take This File")
+            from app.core.notify import BILL_PAGE, notify
+            from app.models.notification import NotificationEvent as E
+
+            db.flush()
+            for i, f in enumerate(files):
+                if f.get("take") and f.get("result") != "taken":
+                    notify(db, intake.business_id, E.EMAIL_FILE_NOT_TAKEN,
+                           f"File from email not taken: {f.get('filename')}. {f.get('reason') or ''} "
+                           "You can take it on Bill From Timesheets.", link=BILL_PAGE, key=f"mail_file:{entry.id}:{i}")
         elif not found:
             entry.reason = "No attachments."
         db.commit()
@@ -722,6 +732,12 @@ def _read_one(db: Session, business_id, kind: str, mailbox_id, docs: list, count
             position.last_error = error
             position.last_checked_at = datetime.now(timezone.utc)
             db.commit()
+    if error:  # the bell: a mailbox can't be read (told at most once a day per mailbox)
+        from app.core.notify import BILL_PAGE, notify
+        from app.models.notification import NotificationEvent as E
+
+        notify(db, business_id, E.MAILBOX_ERROR, f"Couldn't check {label}: {error}", link=BILL_PAGE,
+               key=f"mailbox:{mailbox_id or 'env'}:{datetime.now(timezone.utc).date().isoformat()}", commit=True)
     return f"{label}: {error}" if error else None
 
 

@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { TopBar } from "@/components/TopBar"
+import { ChatWidget } from "@/components/assistant/ChatWidget"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -274,6 +275,7 @@ export function AppShell() {
                     </div>
                 </main>
             </div>
+            <ChatWidget />
         </div>
     )
 }

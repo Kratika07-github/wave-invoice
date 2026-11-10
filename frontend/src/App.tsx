@@ -21,6 +21,7 @@ import BillDetail from "@/pages/BillDetail"
 import Receipts from "@/pages/Receipts"
 import CustomerStatements from "@/pages/CustomerStatements"
 import BillFromTimesheets from "@/pages/BillFromTimesheets"
+import Notifications from "@/pages/Notifications"
 import { ProtectedRoute } from "@/lib/ProtectedRoute"
 import { AppShell } from "@/components/AppShell"
 
@@ -48,6 +49,7 @@ function App() {
           <Route path="/sales/recurring" element={<RecurringInvoices />} />
 
           <Route path="/sales/bill-from-timesheets" element={<BillFromTimesheets />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="/sales/documents" element={<Documents />} />
           <Route path="/sales/customer-statements" element={<CustomerStatements />} />
           <Route path="/sales/customers/:id" element={<CustomerDetail />} />

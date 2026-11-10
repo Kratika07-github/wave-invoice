@@ -153,6 +153,11 @@ def approve(payload: ApproveIn, db: Session = Depends(get_db), business: Busines
         src["ai"] = {**(src.get("ai") or {}), "awaiting_approval": False, "approved_at": stamp, "approved_by": user.email}
         i.fill_source = src
         i.status = InvoiceStatus.SENT  # approving = the invoice is final and goes out
+    from app.core.notify import notify
+    from app.models.notification import NotificationEvent as E
+
+    for i in chosen:
+        notify(db, business.id, E.INVOICE_APPROVED, f"{i.invoice_number} approved by {user.email}", invoice_id=i.id)
     db.commit()
     return {"approved": [i.invoice_number for i in chosen], "still_waiting": len(rows) - len(chosen)}
 
@@ -162,7 +167,8 @@ class RejectIn(BaseModel):
 
 
 @router.post("/reject")
-def reject(payload: RejectIn, db: Session = Depends(get_db), business: Business = Depends(get_current_business)) -> dict:
+def reject(payload: RejectIn, db: Session = Depends(get_db), business: Business = Depends(get_current_business),
+           user: User = Depends(get_current_user)) -> dict:
     """Reject an AI invoice: it moves to the Archive, where it can be restored
     or deleted permanently. The AI won't make it again (its timesheets are
     remembered); bill them by hand if needed."""
@@ -175,6 +181,11 @@ def reject(payload: RejectIn, db: Session = Depends(get_db), business: Business 
         {Estimate.converted_invoice_id: None}, synchronize_session=False)
     inv.deleted_at = datetime.now(timezone.utc)  # rejected: to the Archive
     inv.restored_at = None
+    from app.core.notify import notify
+    from app.models.notification import NotificationEvent as E
+
+    notify(db, business.id, E.INVOICE_REJECTED, f"{inv.invoice_number} rejected by {user.email} (moved to the Archive)",
+           invoice_id=inv.id)
     db.commit()
     return {"rejected": inv.invoice_number}
 

@@ -298,7 +298,7 @@ def _priya(rows_po, ts_doc):
     return [(ln["name"], ln["quantity"], ln["unit_price"]) for p in r["proposals"] for ln in p["lines"]]
 
 
-PRIYA_OT = [("Priya Nair", "168", "65.00"), ("Overtime – Priya Nair", "4", "85.00")]
+PRIYA_OT = [("Priya Nair", "168", "65.00"), ("Priya Nair — overtime", "4", "85.00")]
 
 
 def test_overtime_row_in_po_is_the_overtime_rate_not_another_person():

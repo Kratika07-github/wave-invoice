@@ -4,7 +4,8 @@ from app.api import (
     auth, businesses, customers, estimates, invoices,
     payments, products_services, recurring_invoices, reminders,
     vendors, bills, bill_payments, receipts, dashboard, statements, sales_taxes, invoice_attachments,
-    customer_documents, exchange_rates, billing_runs, document_inbox, ai_billing, email_intake,
+    customer_documents, exchange_rates, billing_runs, document_inbox, ai_billing, email_intake, assistant,
+    cron,
 )
 from app.core.config import settings
 
@@ -43,6 +44,8 @@ app.include_router(billing_runs.router)
 app.include_router(document_inbox.router)
 app.include_router(ai_billing.router)
 app.include_router(email_intake.router)
+app.include_router(assistant.router)
+app.include_router(cron.router)  # daily notification checks for an outside cron
 
 
 @app.on_event("startup")
@@ -50,15 +53,19 @@ def _start_email_intake() -> None:
     # Timesheets by email: checks the mailbox in the background (only when
     # IMAP_HOST / IMAP_USER / IMAP_PASSWORD are set in .env).
     from app.core.email_intake import start_poller
+    from app.core import payment_reminders
 
     start_poller()
+    payment_reminders.start()  # payment reminders: once a day, after REMINDERS_HOUR
 
 
 @app.on_event("shutdown")
 def _stop_email_intake() -> None:
     from app.core.email_intake import stop_poller
+    from app.core import payment_reminders
 
     stop_poller()
+    payment_reminders.stop()
 
 
 @app.get("/api/health")

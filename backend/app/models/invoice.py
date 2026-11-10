@@ -1,9 +1,9 @@
 import enum
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text, false
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy import event
@@ -77,15 +77,17 @@ class Invoice(Base):
     review_fields: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     fill_source: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
     # Set when the invoice is deleted: it moves to the Archive (restorable)
     # and is hidden everywhere else until restored or deleted permanently.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # When it was last brought back from the Archive (shown on the "Restored" tab).
     restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # payment reminders switched off for this invoice ("they said they'll pay next week")
+    reminders_paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
     line_items: Mapped[list["InvoiceLineItem"]] = relationship(
         back_populates="invoice", cascade="all, delete-orphan", order_by="InvoiceLineItem.sort_order"

@@ -19,6 +19,8 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: str | None = None
     is_active: bool
+    has_photo: bool = False
+    photo_version: int | None = None
 
     class Config:
         from_attributes = True

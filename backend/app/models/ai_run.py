@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -28,5 +28,5 @@ class AiRun(Base):
     attention: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # [{doc_id, filename, customer, reason}]  already invoiced, nothing to do
     skipped: Mapped[list | None] = mapped_column(JSONB, nullable=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

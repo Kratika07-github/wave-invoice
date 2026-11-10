@@ -13,7 +13,9 @@ export type MathResult = {
     taxByKey: Map<string, number>
 }
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+// Round half up to 2 decimals like the server's Decimal maths. toPrecision(15) drops the
+// float noise first (1234.565 * 178 * 100 is 21975256.99999… in floating point, really …57).
+const r2 = (n: number) => Math.sign(n) * (Math.round(Number((Math.abs(n) * 100).toPrecision(15))) / 100)
 
 export function discountFrom(subtotal: number, type: "amount" | "percent" | null, value: number): number {
     if (!type || !(value > 0) || subtotal <= 0) return 0

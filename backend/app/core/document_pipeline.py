@@ -163,6 +163,8 @@ def extract_document(doc_id: uuid.UUID) -> None:
     finally:
         db.close()
 
+    _notify_timesheet(doc_id)
+
     # AI billing (when switched on) picks up a newly read timesheet.
     try:
         from app.core.ai_billing import maybe_run_after_timesheet
@@ -170,3 +172,30 @@ def extract_document(doc_id: uuid.UUID) -> None:
         maybe_run_after_timesheet(doc_id)
     except Exception:  # noqa: BLE001 — never let billing break reading a document
         log.exception("AI billing after %s failed", doc_id)
+
+
+def _notify_timesheet(doc_id) -> None:
+    """The bell: a timesheet came in by email, or one has no customer yet (pick one)."""
+    from app.core.notify import BILL_PAGE, notify
+    from app.db.session import SessionLocal
+    from app.models.customer import Customer
+    from app.models.notification import NotificationEvent as E
+
+    db = SessionLocal()
+    try:
+        doc = db.get(CustomerDocument, doc_id)
+        if doc is None or doc.doc_type != "timesheet" or doc.status != "extracted":
+            return
+        if doc.customer_id is None:
+            notify(db, doc.business_id, E.TIMESHEET_NEEDS_INPUT,
+                   f"{doc.original_filename}: pick its customer on Bill From Timesheets",
+                   link=BILL_PAGE, key=f"ts_input:{doc.id}", commit=True)
+        elif doc.upload_source == "email":
+            c = db.get(Customer, doc.customer_id)
+            who = f" ({c.company or c.name})" if c else ""
+            notify(db, doc.business_id, E.TIMESHEET_RECEIVED, f"Timesheet received by email: {doc.original_filename}{who}",
+                   link=BILL_PAGE, key=f"ts_in:{doc.id}", commit=True)
+    except Exception:  # noqa: BLE001
+        log.exception("timesheet notification for %s skipped", doc_id)
+    finally:
+        db.close()

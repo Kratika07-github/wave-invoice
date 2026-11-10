@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24 hours
 
+    # Daily notification checks (due soon, overdue, contracts, missing timesheets).
+    # They also run by themselves when someone opens the app; an outside cron
+    # (Render Cron Job / cron-job.org) can call POST /api/cron/daily-checks with
+    # the header "X-Cron-Secret: <this>". Empty = that URL is switched off.
+    cron_secret: str = ""
+
+    # Payment reminders go out once a day, from this hour on, in this time zone
+    reminders_timezone: str = "Asia/Kolkata"
+    reminders_hour: int = 9
+
     # CORS
     frontend_origin: str = "http://localhost:5173"
 
@@ -32,6 +42,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-5-5"
     llm_timeout_seconds: int = 120
+
+    # In-app assistant, Level 2: when its own matcher isn't sure, a small LLM
+    # only works out WHAT was asked (never sees invoice data). Uses the same
+    # GROQ_API_KEY / ANTHROPIC_API_KEY as above. "off" = never call an LLM.
+    assistant_llm_provider: str = "groq"  # "groq" | "anthropic" | "off"
+    assistant_llm_model: str = ""  # empty = llama-3.1-8b-instant (Groq) / claude-haiku-5-5 (Anthropic)
+    assistant_llm_timeout_seconds: int = 12
 
     # Exchange rates for foreign-currency invoices (ECB rates via Frankfurter,
     # free, no key). Set FX_API_URL= (empty) to turn automatic rates off.

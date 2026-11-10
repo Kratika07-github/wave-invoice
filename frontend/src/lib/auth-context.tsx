@@ -8,6 +8,8 @@ export type CurrentUser = {
     email: string
     full_name?: string | null
     is_active: boolean
+    has_photo?: boolean
+    photo_version?: number | null
 }
 
 type AuthContextValue = {
@@ -16,6 +18,8 @@ type AuthContextValue = {
     login: (email: string, password: string) => Promise<void>
     signup: (email: string, password: string, fullName?: string) => Promise<void>
     logout: () => void
+    /** Load the signed-in user again (e.g. after changing the profile photo). */
+    refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -81,6 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [login]
     )
 
+    const refreshUser = useCallback(async () => {
+        const { data } = await api.GET("/api/auth/me")
+        if (data) setUser(data as CurrentUser)
+    }, [])
+
     const logout = useCallback(() => {
         localStorage.removeItem(TOKEN_KEY)
         queryClient.clear()
@@ -88,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [])
 
     return (
-        <AuthContext.Provider value={{ isAuthenticated, user, login, signup, logout }}>
+        <AuthContext.Provider value={{ isAuthenticated, user, login, signup, logout, refreshUser }}>
             {children}
         </AuthContext.Provider>
     )

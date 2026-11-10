@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Copy, Download, FileText, Pencil } from "lucide-react"
+import { ArrowLeft, Copy, Download, FileText, Mail, Pencil } from "lucide-react"
 import { api, apiDownload, apiGet, apiSend } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { formatCurrency } from "@/lib/currency"
@@ -11,6 +11,8 @@ import type { Attachment, CustomerLite, InvoiceFull } from "@/lib/invoice-types"
 import { DocumentView, viewFromInvoice } from "@/components/invoice-editor/DocumentView"
 import { StatusBadge } from "@/components/StatusBadge"
 import { AiApprovalPanel, isAwaitingApproval } from "@/components/invoices/AiApproval"
+import { EmailInvoiceDialog, EmailedLine, useInvoiceEmails } from "@/components/invoices/EmailInvoiceDialog"
+import { InvoiceReminderLine } from "@/components/invoices/PaymentReminders"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -44,6 +46,7 @@ export default function InvoiceDetail() {
     const [paymentMethod, setPaymentMethod] = useState("upi")
     const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10))
     const [paymentRef, setPaymentRef] = useState("")
+    const [emailOpen, setEmailOpen] = useState(false)
 
     const base = business ? `/api/businesses/${business.id}` : ""
     const invoiceQ = useQuery({
@@ -53,6 +56,7 @@ export default function InvoiceDetail() {
         staleTime: 0,
     })
     const invoice = invoiceQ.data
+    const emailsQ = useInvoiceEmails(base, id)
     const customerQ = useQuery({
         queryKey: ["customer", business?.id, invoice?.customer_id],
         queryFn: () => apiGet<CustomerLite>(`${base}/customers/${invoice!.customer_id}`),
@@ -134,9 +138,13 @@ export default function InvoiceDetail() {
             </Link>
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-semibold text-slate-900">Invoice #{invoice.invoice_number}</h1>
-                    <StatusBadge status={invoice.status} />
+                <div>
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-3xl font-semibold text-slate-900">Invoice #{invoice.invoice_number}</h1>
+                        <StatusBadge status={invoice.status} />
+                    </div>
+                    <EmailedLine history={emailsQ.data?.history} />
+                    <InvoiceReminderLine base={base} invoiceId={invoice.id} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {EDITABLE.includes(invoice.status) && (
@@ -154,6 +162,11 @@ export default function InvoiceDetail() {
                     >
                         <Download /> PDF
                     </Button>
+                    {invoice.status !== "cancelled" && !isAwaitingApproval(invoice) && (
+                        <Button variant="outline" onClick={() => setEmailOpen(true)}>
+                            <Mail /> Send By Email
+                        </Button>
+                    )}
                     <Button variant="outline" onClick={() => duplicate.mutate()} disabled={duplicate.isPending}>
                         <Copy /> Duplicate
                     </Button>
@@ -175,7 +188,7 @@ export default function InvoiceDetail() {
                 </div>
             </div>
 
-            <AiApprovalPanel businessId={business.id} invoiceId={invoice.id} status={invoice.status} fill={invoice.fill_source} reviewCount={invoice.review_fields?.length ?? 0} />
+            <AiApprovalPanel businessId={business.id} invoiceId={invoice.id} status={invoice.status} fill={invoice.fill_source} reviewCount={invoice.review_fields?.length ?? 0} onApproved={() => setEmailOpen(true)} />
 
             <div className="mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-4">
                 <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
@@ -255,6 +268,8 @@ export default function InvoiceDetail() {
                     </ul>
                 </div>
             )}
+
+            <EmailInvoiceDialog open={emailOpen} onOpenChange={setEmailOpen} base={base} invoiceId={invoice.id} />
 
             <Dialog open={paymentDialogOpen && canPay} onOpenChange={openPayment}>
                 <DialogContent>

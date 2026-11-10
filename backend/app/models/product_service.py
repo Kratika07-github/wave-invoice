@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import DateTime, ForeignKey, Numeric, String
@@ -29,6 +29,6 @@ class ProductService(Base):
     default_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     income_category: Mapped[str] = mapped_column(String(255), nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     business: Mapped["Business"] = relationship()  # noqa: F821

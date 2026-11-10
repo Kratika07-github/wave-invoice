@@ -4,10 +4,11 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import get_current_business
+from app.api.deps import get_current_business, get_current_user
 from app.core.file_storage import delete_file
 from app.core.fx_rates import FxError, get_rate
 from app.api.document_helpers import (
@@ -28,6 +29,7 @@ from app.models.customer import Customer
 from app.models.estimate import Estimate
 from app.models.invoice import Invoice, InvoiceLineItem, InvoiceLineItemTax, InvoiceStatus
 from app.models.invoice_attachment import InvoiceAttachment
+from app.models.user import User
 from app.models.notification import Notification, NotificationEvent
 from app.models.payment import Payment
 from app.schemas.invoice import (
@@ -470,6 +472,7 @@ def update_invoice_status(
     payload: InvoiceStatusUpdate,
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
+    user: User = Depends(get_current_user),
 ) -> Invoice:
     invoice = _get_invoice_or_404(db, business.id, invoice_id)
 
@@ -508,6 +511,12 @@ def update_invoice_status(
                 message=f"{invoice.invoice_number} marked overdue",
             )
         )
+    elif payload.status == InvoiceStatus.SENT:
+        db.add(Notification(business_id=business.id, invoice_id=invoice.id, event=NotificationEvent.INVOICE_SENT,
+                            message=f"{invoice.invoice_number} marked as sent by {user.email}"))
+    elif payload.status == InvoiceStatus.CANCELLED:
+        db.add(Notification(business_id=business.id, invoice_id=invoice.id, event=NotificationEvent.INVOICE_CANCELLED,
+                            message=f"{invoice.invoice_number} cancelled by {user.email}"))
 
     db.commit()
     return _get_invoice_or_404(db, business.id, invoice.id)
@@ -569,3 +578,75 @@ def get_invoice_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{safe}.pdf"'},
     )
+
+
+# ---------------------------------------------------------------- email the invoice
+
+
+class EmailInvoiceIn(BaseModel):
+    from_id: str = Field(min_length=1, max_length=64)  # a connected mailbox's id, or "env"
+    to: list[str] = Field(min_length=1, max_length=10)
+    cc: list[str] = Field(default_factory=list, max_length=10)
+    subject: str = Field(min_length=1, max_length=300)
+    message: str = Field(default="", max_length=10000)
+
+
+@router.get("/{invoice_id}/email")
+def email_invoice_form(
+    invoice_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    business: Business = Depends(get_current_business),
+) -> dict:
+    """The "Send by email" dialog, filled in from the invoice, plus what was sent before."""
+    from app.core import invoice_email as IE
+
+    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    return {**IE.defaults(db, business, invoice), "history": [IE.as_dict(r) for r in IE.history(db, invoice)]}
+
+
+@router.post("/{invoice_id}/email")
+def email_invoice(
+    invoice_id: uuid.UUID,
+    payload: EmailInvoiceIn,
+    db: Session = Depends(get_db),
+    business: Business = Depends(get_current_business),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Email the invoice (PDF attached) from a connected mailbox. A draft becomes Sent."""
+    from app.core import invoice_email as IE
+
+    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    try:
+        record = IE.send(db, business, user.email, invoice, sender_id=payload.from_id, to=payload.to, cc=payload.cc,
+                         subject=payload.subject, message=payload.message)
+    except IE.EmailError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.refresh(invoice)
+    return {"email": IE.as_dict(record), "invoice_status": invoice.status.value}
+
+
+
+class InvoiceRemindersIn(BaseModel):
+    paused: bool
+
+
+@router.get("/{invoice_id}/reminders")
+def invoice_reminders(invoice_id: uuid.UUID, db: Session = Depends(get_db),
+                      business: Business = Depends(get_current_business)) -> dict:
+    """Payment reminders for this invoice: on / paused, the next one, what went."""
+    from app.core import payment_reminders as PR
+
+    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    return PR.next_for(db, business, invoice, PR.local_now().date())
+
+
+@router.post("/{invoice_id}/reminders")
+def pause_invoice_reminders(invoice_id: uuid.UUID, payload: InvoiceRemindersIn, db: Session = Depends(get_db),
+                            business: Business = Depends(get_current_business)) -> dict:
+    from app.core import payment_reminders as PR
+
+    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    invoice.reminders_paused = payload.paused
+    db.commit()
+    db.refresh(invoice)
+    return PR.next_for(db, business, invoice, PR.local_now().date())

@@ -135,6 +135,7 @@ def _run_once(business_id: uuid.UUID, trigger: str) -> None:
         run.created, run.attention, run.skipped = created, attention, skipped
         run.status, run.finished_at = "done", datetime.now(timezone.utc)
         db.commit()
+        _notify_run(db, business_id, run.id, created, attention)
     except Exception as exc:  # noqa: BLE001
         log.exception("AI billing failed for %s", business_id)
         db.rollback()
@@ -143,8 +144,39 @@ def _run_once(business_id: uuid.UUID, trigger: str) -> None:
             if r is not None:
                 r.status, r.error, r.finished_at = "failed", str(exc)[:500], datetime.now(timezone.utc)
                 db.commit()
+                from app.core.notify import BILL_PAGE, notify
+                from app.models.notification import NotificationEvent as E
+
+                notify(db, business_id, E.AI_BILLING_FAILED, f"AI billing couldn't finish: {str(exc)[:200]}",
+                       link=BILL_PAGE, key=f"ai_failed:{date.today().isoformat()}", commit=True)  # noqa: DTZ011
     finally:
         db.close()
+
+
+def _notify_run(db: Session, business_id, run_id, created: list, attention: list) -> None:
+    """The bell: invoices the AI made (waiting for approval) and timesheets it couldn't bill."""
+    from app.core.notify import BILL_PAGE, money, notify
+    from app.models.notification import NotificationEvent as E
+
+    for c in created:
+        what = f"{c.get('number')} for {c.get('title')} ({money(c.get('total'), c.get('currency'))})"
+        review = c.get("review_count") or 0
+        tail = f" · {review} field{'s' if review != 1 else ''} to review" if review else ""
+        if c.get("updated"):
+            notify(db, business_id, E.AI_INVOICE_READY, f"AI updated {what}: check it again before approving{tail}",
+                   invoice_id=c.get("invoice_id"), key=f"ai_updated:{c.get('invoice_id')}:{run_id}")
+        else:
+            notify(db, business_id, E.AI_INVOICE_READY, f"AI made {what}, waiting for your approval{tail}",
+                   invoice_id=c.get("invoice_id"), key=f"ai_made:{c.get('invoice_id')}")
+    for a in attention:
+        name = a.get("filename") or "A timesheet"
+        if a.get("code") == "no_customer":  # same key as when it was read: told once
+            notify(db, business_id, E.TIMESHEET_NEEDS_INPUT, f"{name}: pick its customer on Bill From Timesheets",
+                   link=BILL_PAGE, key=f"ts_input:{a.get('doc_id')}")
+        else:
+            notify(db, business_id, E.AI_NEEDS_YOU, f"AI couldn't bill {name}: {a.get('reason') or ''}".strip(),
+                   link=BILL_PAGE, key=f"ai_attention:{a.get('doc_id')}:{a.get('code') or ''}")
+    db.commit()
 
 
 def _handled_by_ai(db: Session, business_id: uuid.UUID) -> dict[str, str]:
@@ -270,8 +302,7 @@ def _missing_reason(db, group: dict, inv: dict) -> str:
     rate for some people, or no hours."""
     from app.models.customer_document import CustomerDocument
 
-    def person(name: str) -> str:
-        return name.split("Overtime – ", 1)[-1]
+    from app.core.billed_periods import person_of as person
 
     has_contract = (
         db.query(CustomerDocument.id)

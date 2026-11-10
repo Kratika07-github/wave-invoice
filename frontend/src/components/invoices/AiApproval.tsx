@@ -23,12 +23,15 @@ export function AiApprovalPanel({
     status,
     fill,
     reviewCount,
+    onApproved,
 }: {
     businessId: string
     invoiceId: string
     status: string
     fill: FillSnapshot | null | undefined
     reviewCount: number
+    /** After approving: e.g. open "Send By Email" so it can go to the customer. */
+    onApproved?: () => void
 }) {
     const queryClient = useQueryClient()
     const navigate = useNavigate()
@@ -50,7 +53,10 @@ export function AiApprovalPanel({
                 invoice_ids: [invoiceId],
                 seen: fill?.filled_at ? { [invoiceId]: fill.filled_at } : undefined,
             }),
-        onSuccess: refresh,
+        onSuccess: () => {
+            refresh()
+            onApproved?.()
+        },
         onError: (e) => {
             setError((e as Error).message)
             refresh()
@@ -138,7 +144,7 @@ export function AiApprovalPanel({
                                 reviewCount > 0
                                     ? `${reviewCount} ${reviewCount === 1 ? "detail is" : "details are"} still marked "Review it once". `
                                     : ""
-                            if (!window.confirm(`${check}Approve this invoice? It will be marked as Sent.`)) return
+                            if (!window.confirm(`${check}Approve this invoice? It will be marked as Sent, then you can email it to the customer.`)) return
                             approve.mutate()
                         }}
                         className="inline-flex items-center gap-1.5 rounded-full bg-blue-700 px-4 py-1.5 font-semibold text-white hover:bg-blue-800 disabled:bg-slate-300"

@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, false
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, false
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,7 +31,17 @@ class Business(Base):
     other_names: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # "AI billing" switch: turn timesheets into invoices awaiting approval.
     ai_billing_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    # the day the daily notification checks (due soon, overdue, contracts, timesheets) last ran
+    notifications_checked_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # the mailbox invoices are emailed from (an email_mailboxes id, or "env"); remembered from the last send
+    invoice_email_from: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Payment reminders: emailed by themselves from a connected mailbox (see core/payment_reminders.py)
+    reminders_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    reminders_from: Mapped[str | None] = mapped_column(String(64), nullable=True)  # mailbox id or "env"
+    reminders_cc: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reminders_started_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # nothing older is sent
+    reminders_last_run: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     members: Mapped[list["BusinessMember"]] = relationship(back_populates="business")
 
