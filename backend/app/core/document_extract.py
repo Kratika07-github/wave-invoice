@@ -47,6 +47,8 @@ outside knowledge. If the document says terms are "as per the Purchase Order"
 Normalise values:
 - dates: "YYYY-MM-DD"
 - money and numbers: plain numbers, no symbols or commas (1,85,000.00 -> 185000)
+- phone numbers are NOT numbers to clean: copy them exactly as written, with
+  "+", spaces, brackets and dashes ("+1 (781) 555-0172" stays as it is)
 - currency: ISO code (USD, INR, EUR, GBP, CAD, AUD...); "$" alone means USD
 - payment_terms_days: integer days ("Net 35" -> 35)
 - rate_unit / overtime_rate_unit: one of hour, day, week, month, fixed
@@ -60,11 +62,16 @@ Normalise values:
 
 "bill_to" is the party that RECEIVES and PAYS the invoices (the client or prime
 vendor), not the party sending them. "vendor" is the party sending invoices.
+bill_to is always a COMPANY, never a consultant / candidate / employee. In a PO
+it is normally the company that ISSUED the PO. bill_to.email / phone /
+contact_name: how that company is reached for invoices (accounts payable /
+billing contact, e.g. "Accounts Payable", "Rachel Kim, AP Manager"); never a
+consultant's or a project manager's details.
 
 JSON shape (include only what is present):
 {
   "document_type": {"v": "msa|sow|po|timesheet|rate_card|other", "q": "..."},
-  "bill_to": {"name": F, "address": F, "email": F, "tax_id": F},
+  "bill_to": {"name": F, "address": F, "email": F, "phone": F, "contact_name": F, "tax_id": F},
   "vendor": {"name": F},
   "agreement_date": F, "valid_from": F, "valid_to": F,
   "po_number": F,
@@ -157,7 +164,7 @@ _KINDS = {
 _DERIVED = {"doc_type", "rate_unit", "frequency", "split", "bool", "currency", "res_kind"}
 
 _SECTIONS = {
-    "bill_to": ("name", "address", "email", "tax_id"),
+    "bill_to": ("name", "address", "email", "phone", "contact_name", "tax_id"),
     "vendor": ("name",),
     "invoicing": ("frequency", "separate_invoice_per", "send_to_email", "requirements"),
     "tax": ("rate_percent", "note"),
@@ -188,6 +195,8 @@ def normalise(raw: dict, text: str, source: str = "text") -> tuple[dict, dict]:
         value, valid = _coerce(kind, value)
         if value is None:
             return None
+        if key == "phone":
+            value = _phone_as_written(value, quote, text)
         conf[path] = round(_score(kind, value, quote, haystack, valid, source), 2)
         if quote:
             evidence[path] = quote[:200]
@@ -257,6 +266,9 @@ def _unwrap(node) -> tuple[object, str]:
 def _norm(s: str) -> str:
     s = s.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
     s = s.replace("–", "-").replace("—", "-")
+    # Table cells: a quote of a table row comes as "Rohan Verma | Senior React Developer | ..."
+    # while the PDF text has "Rohan Verma Senior React Developer ...": the "|" is just a gap.
+    s = s.replace("|", " ").replace("\t", " ")
     # Re-join words split across a line break: "accounts-\ndept@x.com" -> "accounts-dept@x.com"
     s = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1-\2", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -269,11 +281,31 @@ def _quote_match(quote: str, haystack: str) -> float:
         return 0.0
     if q in haystack:
         return 1.0
+    if _header_and_cell(q, haystack):
+        return 1.0
     words = [w for w in re.findall(r"[a-z0-9$%.@/-]+", q) if len(w) > 1]
     if not words:
         return 0.0
     hits = sum(1 for w in words if w in haystack)
     return 0.7 if hits / len(words) >= 0.8 else 0.0
+
+
+def _header_and_cell(q: str, haystack: str) -> bool:
+    """A table value quoted with its column header: "Bill Rate USD 68.00 per hour"
+    when the PDF text has the header row ("... Bill Rate Overtime Rate") and,
+    below it, the row ("... USD 68.00 per hour ..."). Both parts must be in
+    the text word for word, the header first."""
+    words = q.split(" ")
+    if len(words) < 2:
+        return False
+    for i in range(1, len(words)):
+        head, cell = " ".join(words[:i]), " ".join(words[i:])
+        if len(head) < 3 or len(cell) < 3:
+            continue
+        at = haystack.find(head)
+        if at != -1 and haystack.find(cell, at + len(head)) != -1:
+            return True
+    return False
 
 
 def _digits(s: str) -> str:
@@ -426,6 +458,23 @@ def _date(value) -> str | None:
         return parser.parse(s, dayfirst=False, fuzzy=True).date().isoformat()
     except (ValueError, OverflowError, ImportError):
         return None
+
+
+_PHONE_TEXT = re.compile(r"\+?\(?\d[\d\s().\-/]{5,}\d")
+
+
+def _phone_as_written(value, quote: str | None, text: str) -> str:
+    """A phone number the way the document writes it: when the model dropped the
+    "+", brackets or dashes ("1 781 555 0172"), take the same digits as written in
+    the document (or the quote): "+1 (781) 555-0172"."""
+    digits = re.sub(r"\D", "", str(value))
+    if len(digits) < 6:
+        return str(value)
+    for source in (text or "", quote or ""):
+        for m in _PHONE_TEXT.finditer(source):
+            if re.sub(r"\D", "", m.group(0)) == digits:
+                return m.group(0).strip()
+    return str(value)
 
 
 def _coerce(kind: str, value) -> tuple[object, bool]:

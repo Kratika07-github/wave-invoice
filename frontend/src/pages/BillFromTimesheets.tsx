@@ -134,7 +134,7 @@ export default function BillFromTimesheets() {
         queryFn: () => apiGet<CustomerLite[]>(`/api/businesses/${business!.id}/customers`),
         enabled: !!business,
     })
-    const customers = customersQ.data ?? []
+    const customers = (customersQ.data ?? []).filter((c) => !c.archived_at) // archived: kept for records, not billed
 
     // Preview once every timesheet has been read; redone whenever a timesheet
     // changes (new upload, customer picked) or the invoice date changes.

@@ -40,7 +40,7 @@ def reference_docs(db: Session, business_id: uuid.UUID) -> dict[str, list[Source
 def suggest_customer(db: Session, doc: CustomerDocument) -> tuple[str | None, list[str]]:
     customers = {
         str(c.id): [x for x in (c.company, c.name) if x]
-        for c in db.query(Customer).filter(Customer.business_id == doc.business_id)
+        for c in db.query(Customer).filter(Customer.business_id == doc.business_id, Customer.archived_at.is_(None))
     }
     return match_customer(doc.extracted_data or {}, customers, reference_docs(db, doc.business_id))
 

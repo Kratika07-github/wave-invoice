@@ -5,11 +5,16 @@ from app.api import (
     payments, products_services, recurring_invoices, reminders,
     vendors, bills, bill_payments, receipts, dashboard, statements, sales_taxes, invoice_attachments,
     customer_documents, exchange_rates, billing_runs, document_inbox, ai_billing, email_intake, assistant,
-    cron,
+    cron, search, activity,
 )
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name)
+
+# All Activity: every committed change is written to the activity log.
+from app.core.activity import register as _register_activity  # noqa: E402
+
+_register_activity()
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,6 +50,8 @@ app.include_router(document_inbox.router)
 app.include_router(ai_billing.router)
 app.include_router(email_intake.router)
 app.include_router(assistant.router)
+app.include_router(search.router)
+app.include_router(activity.router)
 app.include_router(cron.router)  # daily notification checks for an outside cron
 
 

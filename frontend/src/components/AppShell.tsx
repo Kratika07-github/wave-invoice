@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
 import {
     ChevronLeft,
@@ -18,6 +18,7 @@ import {
     ChevronDown,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useBusiness } from "@/lib/business-context"
 import { TopBar } from "@/components/TopBar"
 import { ChatWidget } from "@/components/assistant/ChatWidget"
 import {
@@ -97,6 +98,17 @@ const navItems: NavItem[] = [
 ]
 
 export function AppShell() {
+    const { business } = useBusiness()
+    // Another business opened: start every page, the search box and the
+    // chat afresh, so nothing of the previous business stays on screen.
+    return (
+        <Fragment key={business?.id ?? "none"}>
+            <Shell />
+        </Fragment>
+    )
+}
+
+function Shell() {
     const location = useLocation()
 
     // A section starts expanded if the current URL is already inside it —

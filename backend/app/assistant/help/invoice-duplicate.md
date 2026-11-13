@@ -6,4 +6,4 @@ link: /sales/invoices | Invoices
 1. Open the invoice and press **Duplicate** (or on **Invoices** use the row's **⋯** menu → **Duplicate**).
 2. A new **Draft** opens with a new number, today's date, the same customer, PO and items, and the same number of days to pay.
 3. Change what's different (hours, dates, rate) with **Edit**, then **Save**.
-Payments are never copied. Use this for a **Paid** or **Cancelled** invoice you need again, since those can't be edited.
+Payments are never copied. Use this for a **Paid** or **Void** invoice you need again, since those can't be edited.

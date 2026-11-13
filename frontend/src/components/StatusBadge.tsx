@@ -12,6 +12,7 @@ const STATUS_STYLES: Record<string, string> = {
     paid: "bg-green-50 text-green-700 border-green-200",
     overdue: "bg-red-50 text-red-700 border-red-200",
     cancelled: "bg-slate-100 text-slate-400 border-slate-200 line-through",
+    void: "bg-red-50 text-red-700 border-red-200",
     unpaid: "bg-blue-50 text-blue-700 border-blue-200",
     accepted: "bg-green-50 text-green-700 border-green-200",
     declined: "bg-red-50 text-red-700 border-red-200",

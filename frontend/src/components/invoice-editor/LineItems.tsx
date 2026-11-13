@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ReviewHint, reviewCls } from "@/components/invoice-editor/ReviewHint"
+import { SourceTag } from "@/components/invoice-editor/FieldSources"
 
 export type DraftLine = {
     key: string
@@ -190,6 +191,7 @@ export function LineItems({
                                         products={products}
                                         invalid={errorKeys.has(line.key)}
                                         flagged={flagged(line.key, "name")}
+                                        sourceKey={`${line.key}.name`}
                                         onSeen={() => seen(line.key, "name")}
                                         onChange={(name) => update(line.key, { name, product_service_id: null })}
                                         onPick={(p) =>
@@ -232,6 +234,7 @@ export function LineItems({
                                         )}
                                     />
                                     <ReviewHint show={flagged(line.key, "quantity")} />
+                                    <SourceTag k={`${line.key}.quantity`} value={line.quantity} className="mt-1 text-right" />
                                     {onColumnsChange && (
                                         <select
                                             aria-label="Unit"
@@ -271,6 +274,7 @@ export function LineItems({
                                         )}
                                     />
                                     <ReviewHint show={flagged(line.key, "unit_price")} />
+                                    <SourceTag k={`${line.key}.unit_price`} value={line.unit_price} className="mt-1 text-right" />
                                     {onColumnsChange && unitWords(line.unit) && (
                                         <span className="mt-1.5 text-xs text-slate-500">per {unitWords(line.unit)!.one}</span>
                                     )}
@@ -400,6 +404,7 @@ function ProductNameInput({
     products,
     invalid,
     flagged = false,
+    sourceKey,
     onSeen,
     onChange,
     onPick,
@@ -408,6 +413,8 @@ function ProductNameInput({
     products: ProductLite[]
     invalid: boolean
     flagged?: boolean
+    /** "<line key>.name": shows "from PO" when filled from documents */
+    sourceKey?: string
     onSeen?: () => void
     onChange: (v: string) => void
     onPick: (p: ProductLite) => void
@@ -453,6 +460,7 @@ function ProductNameInput({
                 className={cn(inputCls, invalid && "border-red-400 ring-2 ring-red-100", flagged && !invalid && reviewCls)}
             />
             <ReviewHint show={flagged} />
+            {sourceKey && <SourceTag k={sourceKey} value={value} />}
             {open && matches.length > 0 && (
                 <ul className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full min-w-64 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
                     <li className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Products & services</li>

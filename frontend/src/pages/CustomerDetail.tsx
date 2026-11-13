@@ -7,6 +7,7 @@ import { useBusiness } from "@/lib/business-context"
 import type { CustomerLite } from "@/lib/invoice-types"
 import { cn } from "@/lib/utils"
 import { DocumentsTab } from "@/components/customers/DocumentsTab"
+import { ArchivedBanner, DeleteCustomerDialog } from "@/components/customers/ArchiveCustomer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -55,10 +56,14 @@ export default function CustomerDetail() {
                     <h1 className="truncate text-3xl font-semibold text-slate-900 sm:text-4xl">{title}</h1>
                     {contact && <p className="mt-1 text-slate-600">{contact}</p>}
                 </div>
-                <Button onClick={() => navigate(`/sales/invoices/new?customer=${c.id}`)}>
-                    <Plus /> New Invoice
-                </Button>
+                {!c.archived_at && (
+                    <Button onClick={() => navigate(`/sales/invoices/new?customer=${c.id}`)}>
+                        <Plus /> New Invoice
+                    </Button>
+                )}
             </div>
+
+            <ArchivedBanner businessId={business.id} customer={c} />
 
             <div role="tablist" className="mb-8 flex gap-6 border-b border-slate-200">
                 <TabButton active={tab === "details"} onClick={() => setTab("details")}>
@@ -115,6 +120,7 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
     const queryClient = useQueryClient()
     const navigate = useNavigate()
     const [editing, setEditing] = useState(false)
+    const [deleting, setDeleting] = useState(false)
     const [form, setForm] = useState<Form>(toForm(customer))
     const [error, setError] = useState<string | null>(null)
     const url = `/api/businesses/${businessId}/customers/${customer.id}`
@@ -135,15 +141,6 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
             setError(null)
         },
         onError: (e) => setError((e as Error).message),
-    })
-    const remove = useMutation({
-        mutationFn: () => apiSend("DELETE", url),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["customers"] })
-            queryClient.invalidateQueries({ queryKey: ["customer-document-counts"] })
-            navigate("/sales/customers")
-        },
-        onError: (e) => alert((e as Error).message),
     })
 
     if (!editing) {
@@ -168,17 +165,17 @@ function DetailsTab({ businessId, customer }: { businessId: string; customer: Cu
                     <Button variant="outline" onClick={() => setEditing(true)}>
                         <Pencil /> Edit Details
                     </Button>
-                    <Button
-                        variant="outline"
-                        className="text-red-600"
-                        onClick={() =>
-                            window.confirm(`Delete ${customer.company || customer.name}? Their uploaded documents are deleted too.`) &&
-                            remove.mutate()
-                        }
-                    >
+                    <Button variant="outline" className="text-red-600" onClick={() => setDeleting(true)}>
                         <Trash2 /> Delete Customer
                     </Button>
                 </div>
+                <DeleteCustomerDialog
+                    open={deleting}
+                    onOpenChange={setDeleting}
+                    businessId={businessId}
+                    customer={customer}
+                    onDeleted={() => navigate("/sales/customers")}
+                />
             </div>
         )
     }

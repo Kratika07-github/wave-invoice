@@ -6,5 +6,5 @@ link: /sales/invoices | Invoices
 1. Open the invoice and press **Edit**.
 2. Change the customer, dates, PO, items (**Add Line Item** for a new row), quantities, rates or notes.
 3. Press **Preview** to see it as the customer will, then **Save**.
-- **Draft, Sent, Viewed, Partially Paid and Overdue** invoices can be edited. **Paid** and **Cancelled** ones can't: use **Duplicate** and fix the copy.
+- **Draft, Sent, Viewed, Partially Paid and Overdue** invoices can be edited. **Paid** and **Void** ones can't: use **Duplicate** and fix the copy.
 - On an AI invoice, check the fields marked **Review It Once** before saving.

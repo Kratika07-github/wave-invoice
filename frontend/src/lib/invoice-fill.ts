@@ -1,3 +1,5 @@
+import type { SourceRef } from "@/lib/field-sources"
+
 // "From documents" tab: shapes of POST /customers/{id}/documents/fill-invoice
 // (backend/app/core/invoice_fill.py).
 
@@ -29,6 +31,10 @@ export type FillProposal = {
     /** This invoice's own billing period (from its consultants' timesheets). */
     period_start?: string | null
     period_end?: string | null
+    /** Where each value came from: "reference" | "currency" | "terms" | "customer" | "lines.<i>.<name|quantity|unit_price>" */
+    sources?: Record<string, SourceRef[]>
+    /** Other documents disagree: { "lines.0.unit_price": "SOW says 80.00" } */
+    source_notes?: Record<string, string>
 }
 
 export type FillResult = {

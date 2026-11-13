@@ -233,5 +233,23 @@ def _render(invoice, business, customer, kind: str) -> bytes:
     if invoice.footer:
         el += [Spacer(1, 10 * mm), _p(invoice.footer, st["center"])]
 
-    doc.build(el)
+    void = is_invoice and getattr(getattr(invoice, "status", None), "value", None) == "void"
+    if void:
+        doc.build(el, onFirstPage=_void_stamp, onLaterPages=_void_stamp)
+    else:
+        doc.build(el)
     return buffer.getvalue()
+
+
+def _void_stamp(canvas, doc) -> None:
+    """A big faint VOID across the page: the invoice was taken back (kept for the records)."""
+    canvas.saveState()
+    canvas.setFillColor(colors.Color(0.86, 0.15, 0.15, alpha=0.18))
+    canvas.setStrokeColor(colors.Color(0.86, 0.15, 0.15, alpha=0.3))
+    canvas.translate(A4[0] / 2, A4[1] / 2)
+    canvas.rotate(28)
+    canvas.setFont("Helvetica-Bold", 120)
+    canvas.drawCentredString(0, -40, "VOID")
+    canvas.setLineWidth(5)
+    canvas.roundRect(-200, -75, 400, 140, 18, stroke=1, fill=0)
+    canvas.restoreState()

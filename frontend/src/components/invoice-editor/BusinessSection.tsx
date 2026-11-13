@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { ChevronDown, CloudUpload, LoaderCircle } from "lucide-react"
 import { apiSend, apiUpload } from "@/lib/api"
 import { API_URL } from "@/lib/config"
@@ -28,7 +29,9 @@ export function BusinessSection({
 }) {
     const { business, refresh, logoVersion } = useBusiness()
     const [open, setOpen] = useState(true)
-    const [editOpen, setEditOpen] = useState(false)
+    // ?business=1: "business info" / "home currency" from the search box opens the editor
+    const [params] = useSearchParams()
+    const [editOpen, setEditOpen] = useState(() => params.get("business") === "1")
     if (!business) return null
 
     return (

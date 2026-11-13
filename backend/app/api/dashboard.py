@@ -51,7 +51,7 @@ from app.schemas.dashboard import (
 
 router = APIRouter(prefix="/api/businesses/{business_id}/dashboard", tags=["dashboard"])
 
-_EXCLUDED_INVOICE_STATUSES = (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED)
+_EXCLUDED_INVOICE_STATUSES = (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.VOID)
 _EXCLUDED_BILL_STATUSES = (BillStatus.DRAFT, BillStatus.CANCELLED)
 _OPEN_INVOICE_STATUSES = (
     InvoiceStatus.SENT,

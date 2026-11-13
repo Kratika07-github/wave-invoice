@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth"
 const SHOW_MS = 7000
 const MAX_AT_ONCE = 3
 // what you did yourself ("INV-0004 approved by you") doesn't need a pop-up
-const OWN_ACTIONS = new Set(["invoice_approved", "invoice_rejected", "invoice_sent", "invoice_cancelled", "invoice_emailed"])
+const OWN_ACTIONS = new Set(["invoice_approved", "invoice_rejected", "invoice_sent", "invoice_cancelled", "invoice_voided", "invoice_emailed"])
 
 type Toast = { key: string; n?: AppNotification; count?: number }
 

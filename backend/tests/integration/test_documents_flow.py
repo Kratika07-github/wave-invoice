@@ -351,8 +351,9 @@ def test_editor_fill_warns_when_period_already_invoiced(api):
     # refilling that same invoice doesn't warn about itself
     self_fill = api.post(f"/customers/{c}/documents/fill-invoice", json={"invoice_id": body["id"]}).json()
     assert self_fill["proposals"][0]["existing_invoice"] is None
-    # cancelled invoices don't count
-    api.post(f"/invoices/{body['id']}/status", json={"status": "cancelled"})
+    # void invoices don't count (the hours can be billed again)
+    api.post(f"/invoices/{body['id']}/status", json={"status": "sent"})
+    api.post(f"/invoices/{body['id']}/void", json={"reason": "wrong_details"})
     assert fill(api, c)["proposals"][0]["existing_invoice"] is None
 
 

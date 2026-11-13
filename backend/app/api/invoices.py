@@ -27,7 +27,7 @@ from app.db.session import get_db
 from app.models.business import Business
 from app.models.customer import Customer
 from app.models.estimate import Estimate
-from app.models.invoice import Invoice, InvoiceLineItem, InvoiceLineItemTax, InvoiceStatus
+from app.models.invoice import VOID_REASONS, Invoice, InvoiceLineItem, InvoiceLineItemTax, InvoiceStatus
 from app.models.invoice_attachment import InvoiceAttachment
 from app.models.user import User
 from app.models.notification import Notification, NotificationEvent
@@ -67,10 +67,31 @@ def _get_invoice_or_404(db: Session, business_id: uuid.UUID, invoice_id: uuid.UU
     return invoice
 
 
+def _get_invoice_or_void_404(db: Session, business_id: uuid.UUID, invoice_id: uuid.UUID) -> Invoice:
+    """An invoice, or a void one in the Archive (read-only: view, PDF, duplicate)."""
+    invoice = (
+        db.query(Invoice)
+        .options(selectinload(Invoice.line_items).selectinload(InvoiceLineItem.taxes))
+        .filter(Invoice.id == invoice_id, Invoice.business_id == business_id)
+        .execution_options(include_archived=True)
+        .first()
+    )
+    if invoice is None or (invoice.deleted_at is not None and invoice.status != InvoiceStatus.VOID):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return invoice
+
+
 def _get_customer_or_404(db: Session, business_id: uuid.UUID, customer_id: uuid.UUID) -> Customer:
     customer = db.query(Customer).filter(Customer.id == customer_id, Customer.business_id == business_id).first()
     if customer is None:
         raise HTTPException(status_code=404, detail="Customer not found for this business")
+    return customer
+
+
+def _not_archived(customer: Customer) -> Customer:
+    if customer.archived_at is not None:
+        raise HTTPException(status_code=400, detail=f"{customer.company or customer.name} is archived. "
+                                                    "Restore it on its page first.")
     return customer
 
 
@@ -128,7 +149,7 @@ def _without_ai(source):
 def new_invoice(payload: InvoiceCreate, db: Session, business: Business, ai: dict | None = None, on_created=None) -> Invoice:
     """Create a draft. `ai` (AI billing only) and whatever on_created(invoice)
     adds are saved in the same commit."""
-    _get_customer_or_404(db, business.id, payload.customer_id)
+    _not_archived(_get_customer_or_404(db, business.id, payload.customer_id))
     taxes = _resolve_taxes(db, business.id, payload.line_items)
     currency, rate = _resolve_currency(business, payload.currency, payload.exchange_rate)
 
@@ -251,7 +272,8 @@ def list_archived_invoices(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> list[ArchivedInvoiceOut]:
-    """Deleted invoices, newest first: restore them or delete them for good."""
+    """Deleted drafts (restore them or delete them for good) and void invoices
+    (kept for the records), newest first."""
     rows = (
         db.query(Invoice, Customer.name, Customer.company)
         .join(Customer, Customer.id == Invoice.customer_id)
@@ -266,6 +288,8 @@ def list_archived_invoices(
             customer_name=company or name or "",
             issue_date=inv.issue_date, total=inv.total, currency=inv.currency, deleted_at=inv.deleted_at,
             made_by_ai=bool((inv.fill_source or {}).get("ai")),
+            void_reason=inv.void_reason, void_reason_label=inv.void_reason_label, void_note=inv.void_note,
+            voided_at=inv.voided_at, voided_by=inv.voided_by,
         )
         for inv, name, company in rows
     ]
@@ -277,7 +301,7 @@ def get_invoice(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> Invoice:
-    return _get_invoice_or_404(db, business.id, invoice_id)
+    return _get_invoice_or_void_404(db, business.id, invoice_id)
 
 
 @router.patch("/{invoice_id}", response_model=InvoiceOut)
@@ -297,7 +321,9 @@ def update_invoice(
     data = payload.model_dump(exclude_unset=True)
 
     if "customer_id" in data and data["customer_id"] is not None:
-        _get_customer_or_404(db, business.id, data["customer_id"])
+        picked = _get_customer_or_404(db, business.id, data["customer_id"])
+        if picked.id != invoice.customer_id:
+            _not_archived(picked)
         invoice.customer_id = data["customer_id"]
     if data.get("invoice_number"):
         _ensure_number_free(db, business.id, data["invoice_number"], exclude_id=invoice.id)
@@ -363,8 +389,9 @@ def delete_invoice(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> None:
-    """Delete = move to the Archive. It can be restored from there, or
-    deleted permanently."""
+    """Delete = move to the Archive. Only drafts (never sent, so not yet a
+    record): they can be restored from there, or deleted permanently. A sent
+    invoice is voided instead (POST /void)."""
     invoice = _get_invoice_or_404(db, business.id, invoice_id)
     _check_deletable(db, invoice)
     # An estimate converted into this invoice can be converted again meanwhile.
@@ -376,13 +403,67 @@ def delete_invoice(
     db.commit()
 
 
+def _has_payments(db: Session, invoice: Invoice) -> bool:
+    return Decimal(invoice.amount_paid or 0) != 0 or (
+        db.query(Payment.id).filter(Payment.invoice_id == invoice.id).first() is not None)
+
+
 def _check_deletable(db: Session, invoice: Invoice) -> None:
-    # A sent (or cancelled) invoice can go too, as long as no money was
-    # recorded against it; once paid, cancel it instead.
+    # Only a draft can be deleted: a sent invoice is a record (its number was
+    # issued), so it's voided instead and kept.
     if invoice.status != InvoiceStatus.DRAFT:
-        has_payments = db.query(Payment.id).filter(Payment.invoice_id == invoice.id).first() is not None
-        if has_payments or Decimal(invoice.amount_paid or 0) != 0:
-            raise HTTPException(status_code=400, detail="This invoice has payments recorded, so it can't be deleted. Cancel it instead.")
+        if _has_payments(db, invoice):
+            raise HTTPException(status_code=400, detail=(
+                "This invoice has payments recorded, so it can't be deleted or voided. "
+                "Delete the payments first if they were recorded by mistake."))
+        raise HTTPException(status_code=400, detail=(
+            "Only draft invoices can be deleted. A sent invoice is voided instead "
+            "(it's kept in the Archive with its number, for your records)."))
+
+
+VOIDABLE = (InvoiceStatus.SENT, InvoiceStatus.VIEWED, InvoiceStatus.OVERDUE)
+
+
+class VoidInvoiceIn(BaseModel):
+    reason: str = Field(pattern="^(wrong_details|duplicate|customer_cancelled|other)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/{invoice_id}/void", response_model=InvoiceOut)
+def void_invoice(
+    invoice_id: uuid.UUID,
+    payload: VoidInvoiceIn,
+    db: Session = Depends(get_db),
+    business: Business = Depends(get_current_business),
+    user: User = Depends(get_current_user),
+) -> Invoice:
+    """Take back a sent invoice: status Void, with a reason. It moves to the
+    Archive and stays there for the records (no restore, no delete); its
+    number is never used again. Its reminders stop."""
+    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    if invoice.status == InvoiceStatus.DRAFT:
+        raise HTTPException(status_code=400, detail="This is a draft: delete it instead (a draft was never sent, so there's nothing to void).")
+    if _has_payments(db, invoice):
+        raise HTTPException(status_code=400, detail=(
+            "This invoice has payments recorded, so it can't be voided. "
+            "Delete the payments first if they were recorded by mistake."))
+    if invoice.status not in VOIDABLE:
+        raise HTTPException(status_code=400, detail=f"A {invoice.status.value.replace('_', ' ')} invoice can't be voided.")
+    note = (payload.note or "").strip() or None
+    if payload.reason == "other" and not note:
+        raise HTTPException(status_code=400, detail="Write a short note saying why (the reason is \"Other\").")
+    now = datetime.now(timezone.utc)
+    db.query(Estimate).filter(Estimate.converted_invoice_id == invoice.id).update(
+        {Estimate.converted_invoice_id: None}, synchronize_session=False
+    )
+    invoice.status = InvoiceStatus.VOID
+    invoice.void_reason, invoice.void_note = payload.reason, note
+    invoice.voided_at, invoice.voided_by = now, user.full_name or user.email
+    invoice.deleted_at, invoice.restored_at = now, None
+    db.add(Notification(business_id=business.id, invoice_id=invoice.id, event=NotificationEvent.INVOICE_VOIDED,
+                        message=f"{invoice.invoice_number} voided by {user.email}: {VOID_REASONS[payload.reason]}"))
+    db.commit()
+    return _get_invoice_or_void_404(db, business.id, invoice.id)
 
 
 def purge_invoice(db: Session, invoice: Invoice) -> None:
@@ -427,6 +508,10 @@ def restore_invoice(
 
     with business_billing_lock(business.id):
         invoice = _get_archived_or_404(db, business.id, invoice_id)
+        if invoice.status == InvoiceStatus.VOID:
+            raise HTTPException(status_code=400, detail=(
+                f"{invoice.invoice_number} is void, so it stays in the Archive for your records. "
+                "To bill again, Duplicate it (that makes a new invoice with a new number)."))
         fs = invoice.fill_source or {}
         if fs.get("period_start") and fs.get("period_end"):
             # Its hours may have been billed again while it was archived.
@@ -449,20 +534,27 @@ def delete_invoice_permanently(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> None:
-    """Only from the Archive. Can't be undone."""
-    purge_invoice(db, _get_archived_or_404(db, business.id, invoice_id))
+    """Only from the Archive, and only drafts. Can't be undone. A void
+    invoice is a record: it's kept."""
+    invoice = _get_archived_or_404(db, business.id, invoice_id)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise HTTPException(status_code=400, detail=(
+            f"{invoice.invoice_number} was sent, so it's kept for your records and can't be deleted permanently."))
+    purge_invoice(db, invoice)
 
 
 # PAID and PARTIALLY_PAID are deliberately not settable here — they are
 # derived from recorded payments (app/core/payment_calc.py).
 _ALLOWED_TRANSITIONS: dict[InvoiceStatus, set[InvoiceStatus]] = {
-    InvoiceStatus.DRAFT: {InvoiceStatus.SENT, InvoiceStatus.CANCELLED},
-    InvoiceStatus.SENT: {InvoiceStatus.VIEWED, InvoiceStatus.OVERDUE, InvoiceStatus.CANCELLED},
-    InvoiceStatus.VIEWED: {InvoiceStatus.OVERDUE, InvoiceStatus.CANCELLED},
-    InvoiceStatus.PARTIALLY_PAID: {InvoiceStatus.OVERDUE, InvoiceStatus.CANCELLED},
-    InvoiceStatus.OVERDUE: {InvoiceStatus.CANCELLED},
+    # Taking a sent invoice back is POST /void (with a reason), not a status change.
+    InvoiceStatus.DRAFT: {InvoiceStatus.SENT},
+    InvoiceStatus.SENT: {InvoiceStatus.VIEWED, InvoiceStatus.OVERDUE},
+    InvoiceStatus.VIEWED: {InvoiceStatus.OVERDUE},
+    InvoiceStatus.PARTIALLY_PAID: {InvoiceStatus.OVERDUE},
+    InvoiceStatus.OVERDUE: set(),
     InvoiceStatus.PAID: set(),
     InvoiceStatus.CANCELLED: set(),
+    InvoiceStatus.VOID: set(),
 }
 
 
@@ -514,9 +606,6 @@ def update_invoice_status(
     elif payload.status == InvoiceStatus.SENT:
         db.add(Notification(business_id=business.id, invoice_id=invoice.id, event=NotificationEvent.INVOICE_SENT,
                             message=f"{invoice.invoice_number} marked as sent by {user.email}"))
-    elif payload.status == InvoiceStatus.CANCELLED:
-        db.add(Notification(business_id=business.id, invoice_id=invoice.id, event=NotificationEvent.INVOICE_CANCELLED,
-                            message=f"{invoice.invoice_number} cancelled by {user.email}"))
 
     db.commit()
     return _get_invoice_or_404(db, business.id, invoice.id)
@@ -528,7 +617,8 @@ def duplicate_invoice(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> Invoice:
-    original = _get_invoice_or_404(db, business.id, invoice_id)
+    original = _get_invoice_or_void_404(db, business.id, invoice_id)  # "bill again" after a void
+    _not_archived(_get_customer_or_404(db, business.id, original.customer_id))
 
     lines = copy_lines(original.line_items, InvoiceLineItem, InvoiceLineItemTax)
 
@@ -568,7 +658,7 @@ def get_invoice_pdf(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> Response:
-    invoice = _get_invoice_or_404(db, business.id, invoice_id)
+    invoice = _get_invoice_or_void_404(db, business.id, invoice_id)
     customer = db.query(Customer).filter(Customer.id == invoice.customer_id).first()
 
     pdf_bytes = generate_invoice_pdf(invoice, business, customer)

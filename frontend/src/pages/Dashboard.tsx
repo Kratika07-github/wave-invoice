@@ -1,5 +1,5 @@
-import { useState, type ElementType } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useRef, useState, type ElementType } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { ArrowLeftRight, FilePen, FileText, IndianRupee, SlidersHorizontal } from "lucide-react"
 import {
     DropdownMenu,
@@ -72,6 +72,10 @@ function writeHidden(ids: string[]) {
 export default function Dashboard() {
     const { business, loading, error } = useBusiness()
     const [hidden, setHidden] = useState<string[]>(readHidden)
+    // ?card=cash-flow: opened from the search box
+    const [params] = useSearchParams()
+    const focus = params.get("card")
+    const gridRef = useRef<HTMLDivElement>(null)
 
     function toggleCard(id: string, show: boolean) {
         const next = show ? hidden.filter((h) => h !== id) : [...hidden, id]
@@ -79,12 +83,25 @@ export default function Dashboard() {
         writeHidden(next)
     }
 
+    const visibleCards = CARDS.filter((c) => !hidden.includes(c.id) || c.id === focus)
+    const focusAt = visibleCards.findIndex((c) => c.id === focus)
+    useEffect(() => {
+        if (focusAt < 0) return
+        const t = setTimeout(() => {
+            const el = gridRef.current?.children[focusAt] as HTMLElement | undefined
+            if (!el) return
+            el.scrollIntoView({ behavior: "smooth", block: "center" })
+            el.classList.add("ring-4", "ring-blue-300", "rounded-xl")
+            setTimeout(() => el.classList.remove("ring-4", "ring-blue-300"), 2500)
+        }, 100)
+        return () => clearTimeout(t)
+    }, [focusAt, focus, loading, business])
+
     if (loading) return null
     if (!business) {
         return <p className="text-slate-600">{error ?? "No business found for this account."}</p>
     }
 
-    const visibleCards = CARDS.filter((c) => !hidden.includes(c.id))
 
     return (
         <div className="pb-12">
@@ -155,7 +172,7 @@ export default function Dashboard() {
                     All insights are hidden. Use Customize to bring some back.
                 </p>
             ) : (
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-10">
+                <div ref={gridRef} className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-10">
                     {visibleCards.map(({ id, Component }) => (
                         <Component key={id} />
                     ))}

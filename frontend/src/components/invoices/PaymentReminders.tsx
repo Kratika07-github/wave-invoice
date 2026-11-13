@@ -240,6 +240,8 @@ type InvoiceReminders = {
     paused: boolean
     next: { date: string; label: string } | null
     history: { label: string; status: string; at: string }[]
+    /** the customer is archived: no reminders go */
+    customer_archived?: boolean
 }
 
 /** Under the invoice title: the next reminder and Pause / Resume. */
@@ -257,6 +259,14 @@ export function InvoiceReminderLine({ base, invoiceId }: { base: string; invoice
     const r = q.data
     if (!r || !r.enabled) return null
     const lastSent = [...r.history].reverse().find((h) => h.status === "sent")
+    if (r.customer_archived && !r.paused) {
+        return (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
+                <AlarmClock className="size-4 text-slate-400" />
+                No reminders: the customer is archived (restore it to start them again)
+            </p>
+        )
+    }
     if (r.paused) {
         return (
             <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">

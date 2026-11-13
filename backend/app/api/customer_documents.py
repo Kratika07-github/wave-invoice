@@ -19,7 +19,8 @@ from app.core.document_extract import low_confidence_paths
 from app.core.document_pipeline import extract_document, process_document
 from app.core.document_text import guess_doc_type, unsupported_reason
 from app.core.file_storage import delete_file, existing_file, save_file
-from app.core.invoice_fill import SourceDoc, build_proposals
+from app.core.field_sources import describe_fill, source_doc
+from app.core.invoice_fill import build_proposals
 from app.db.session import get_db
 from app.models.business import Business
 from app.models.customer import Customer
@@ -214,19 +215,8 @@ def fill_invoice(
     if payload.document_ids is not None:
         q = q.filter(CustomerDocument.id.in_(payload.document_ids))
     docs = q.all()
-    result = build_proposals(
-        [
-            SourceDoc(
-                id=str(d.id),
-                doc_type=d.doc_type,
-                uploaded_at=d.uploaded_at,
-                values=d.extracted_data or {},
-                confidence=d.field_confidence or {},
-            )
-            for d in docs
-        ],
-        customer_name=customer.company or customer.name,
-    )
+    result = build_proposals([source_doc(d) for d in docs], customer_name=customer.company or customer.name)
+    describe_fill(result, docs)  # "from PO / MSA / Timesheet" next to each filled field
     for p in result["proposals"]:
         dup = overlapping_invoice(db, business.id, customer.id, p["label"], p.get("period_start"), p.get("period_end"),
                                   [ln["name"] for ln in p["lines"]], exclude_id=payload.invoice_id)

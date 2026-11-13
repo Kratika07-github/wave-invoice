@@ -61,6 +61,7 @@ class CustomerKey:
     label: str
     names: list[str] = field(default_factory=list)
     domain: str | None = None
+    archived: bool = False  # hidden from lists; a document for it asks before filing
 
 
 def email_domain(email: str | None) -> str | None:
@@ -81,6 +82,7 @@ def customer_keys(customers: list[Customer]) -> list[CustomerKey]:
             label=c.company or c.name,
             names=[n for n in (c.company, c.name, *(c.aliases or [])) if n],
             domain=email_domain(c.email),
+            archived=getattr(c, "archived_at", None) is not None,
         )
         for c in customers
     ]
@@ -96,11 +98,34 @@ def _get(values: dict, path: str):
 
 
 def classify(values: dict, confidence: dict, doc_type: str, customers: list[CustomerKey], own: list[str]) -> dict:
-    """Where this document belongs. Pure: no database."""
+    """Where this document belongs. Pure: no database.
+    An archived customer is never filed into automatically and never gets a
+    "new customer" twin: a document for it waits with state "archived" (the
+    user restores it, or saves the document there as it is)."""
+    live = [c for c in customers if not c.archived]
+    result = _classify(values, confidence, doc_type, live, own)
+    archived = [c for c in customers if c.archived]
+    name, swapped = result.pop("_name", None), result.pop("swapped", False)
+    if result["state"] == "assigned" or not archived or swapped:
+        return result
+    domain = email_domain(_get(values, "bill_to.email") or _get(values, "invoicing.send_to_email"))
+    by_name = [c for c in archived if name and any(same_company(name, n) for n in c.names)]
+    by_mail = [c for c in archived if domain and c.domain == domain] if doc_type != "timesheet" else []
+    hit = by_name if len(by_name) == 1 else (by_mail if not by_name and len(by_mail) == 1 else [])
+    if hit:
+        c = hit[0]
+        result.update(state="archived", reason=f"This is for {c.label}, which is archived.", suggestions=[c.id],
+                      new_customer=None, archived={"id": c.id, "name": c.label})
+    return result
+
+
+def _classify(values: dict, confidence: dict, doc_type: str, customers: list[CustomerKey], own: list[str]) -> dict:
     bill_to = _get(values, "bill_to.name")
     vendor = _get(values, "vendor.name")
     email = _get(values, "bill_to.email") or _get(values, "invoicing.send_to_email")
     address = _get(values, "bill_to.address")
+    phone = _get(values, "bill_to.phone")
+    contact = _get(values, "bill_to.contact_name")
     sure = float(confidence.get("bill_to.name", 0)) >= REVIEW_THRESHOLD
 
     def is_own(name) -> bool:
@@ -123,7 +148,7 @@ def classify(values: dict, confidence: dict, doc_type: str, customers: list[Cust
     by_mail = [c.id for c in customers if domain and c.domain == domain]
 
     def done(state: str, reason: str, suggestions: list[str] | None = None) -> dict:
-        out.update(state=state, reason=reason, suggestions=suggestions or [])
+        out.update(state=state, reason=reason, suggestions=suggestions or [], _name=name, swapped=swapped)
         return out
 
     timesheet = doc_type == "timesheet"
@@ -148,8 +173,9 @@ def classify(values: dict, confidence: dict, doc_type: str, customers: list[Cust
     if name and not timesheet:
         out["new_customer"] = {
             "company": name[:255],
-            "name": "Accounts Payable",
+            "name": str(contact)[:255] if contact else "Accounts Payable",
             "email": str(email)[:255] if email else None,
+            "phone": str(phone)[:50] if phone else None,
             "billing_address": str(address)[:500] if address else None,
         }
         if sure:

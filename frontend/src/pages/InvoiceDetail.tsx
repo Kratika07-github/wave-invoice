@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Copy, Download, FileText, Mail, Pencil } from "lucide-react"
+import { ArrowLeft, Ban, Copy, Download, FileText, Mail, Pencil } from "lucide-react"
 import { api, apiDownload, apiGet, apiSend } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { formatCurrency } from "@/lib/currency"
@@ -13,21 +13,24 @@ import { StatusBadge } from "@/components/StatusBadge"
 import { AiApprovalPanel, isAwaitingApproval } from "@/components/invoices/AiApproval"
 import { EmailInvoiceDialog, EmailedLine, useInvoiceEmails } from "@/components/invoices/EmailInvoiceDialog"
 import { InvoiceReminderLine } from "@/components/invoices/PaymentReminders"
+import { VoidInvoiceDialog, canVoid } from "@/components/invoices/VoidInvoiceDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-// Mirrors _ALLOWED_TRANSITIONS in backend/app/api/invoices.py.
+// Mirrors _ALLOWED_TRANSITIONS in backend/app/api/invoices.py. (Taking a sent
+// invoice back is Void, with a reason: not a status change.)
 const NEXT_STATUS_OPTIONS: Record<string, string[]> = {
-    draft: ["sent", "cancelled"],
-    sent: ["viewed", "overdue", "cancelled"],
-    viewed: ["overdue", "cancelled"],
-    partially_paid: ["overdue", "cancelled"],
-    overdue: ["cancelled"],
+    draft: ["sent"],
+    sent: ["viewed", "overdue"],
+    viewed: ["overdue"],
+    partially_paid: ["overdue"],
+    overdue: [],
     paid: [],
     cancelled: [],
+    void: [],
 }
 const EDITABLE = ["draft", "sent", "viewed", "partially_paid", "overdue"]
 const OPEN = ["sent", "viewed", "partially_paid", "overdue"]
@@ -47,6 +50,7 @@ export default function InvoiceDetail() {
     const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10))
     const [paymentRef, setPaymentRef] = useState("")
     const [emailOpen, setEmailOpen] = useState(false)
+    const [voidOpen, setVoidOpen] = useState(false)
 
     const base = business ? `/api/businesses/${business.id}` : ""
     const invoiceQ = useQuery({
@@ -124,6 +128,7 @@ export default function InvoiceDetail() {
     const nextStatuses = (NEXT_STATUS_OPTIONS[invoice.status] ?? []).filter((s) => !(s === "sent" && isAwaitingApproval(invoice)))
     const canPay = OPEN.includes(invoice.status) && parseFloat(invoice.amount_due) > 0
     const customer = customerQ.data
+    const isVoid = invoice.status === "void"
 
     function openPayment(open: boolean) {
         if (open && invoice) setPaymentAmount(parseFloat(invoice.amount_due).toFixed(2))
@@ -143,8 +148,8 @@ export default function InvoiceDetail() {
                         <h1 className="text-3xl font-semibold text-slate-900">Invoice #{invoice.invoice_number}</h1>
                         <StatusBadge status={invoice.status} />
                     </div>
-                    <EmailedLine history={emailsQ.data?.history} />
-                    <InvoiceReminderLine base={base} invoiceId={invoice.id} />
+                    {!isVoid && <EmailedLine history={emailsQ.data?.history} />}
+                    {!isVoid && <InvoiceReminderLine base={base} invoiceId={invoice.id} />}
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {EDITABLE.includes(invoice.status) && (
@@ -162,7 +167,7 @@ export default function InvoiceDetail() {
                     >
                         <Download /> PDF
                     </Button>
-                    {invoice.status !== "cancelled" && !isAwaitingApproval(invoice) && (
+                    {invoice.status !== "cancelled" && !isVoid && !isAwaitingApproval(invoice) && (
                         <Button variant="outline" onClick={() => setEmailOpen(true)}>
                             <Mail /> Send By Email
                         </Button>
@@ -184,21 +189,51 @@ export default function InvoiceDetail() {
                             </SelectContent>
                         </Select>
                     )}
+                    {canVoid(invoice) && (
+                        <Button variant="outline" className="border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setVoidOpen(true)}>
+                            <Ban /> Void
+                        </Button>
+                    )}
                     {canPay && <Button onClick={() => openPayment(true)}>Record A Payment</Button>}
                 </div>
             </div>
+
+            {isVoid && (
+                <div className="mb-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                    <Ban className="mt-0.5 size-5 shrink-0 text-red-600" />
+                    <div>
+                        <p className="font-semibold">
+                            Voided{invoice.voided_at ? ` on ${formatDate(invoice.voided_at.slice(0, 10))}` : ""}
+                            {invoice.voided_by ? ` by ${invoice.voided_by}` : ""}
+                            {invoice.void_reason_label ? ` · ${invoice.void_reason_label}` : ""}
+                        </p>
+                        {invoice.void_note && <p className="mt-0.5">"{invoice.void_note}"</p>}
+                        <p className="mt-1 text-red-800/80">
+                            Kept for your records: it can't be edited, emailed, restored or deleted, and isn't counted in totals or reminders.
+                            To bill again, press <b>Duplicate</b>.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             <AiApprovalPanel businessId={business.id} invoiceId={invoice.id} status={invoice.status} fill={invoice.fill_source} reviewCount={invoice.review_fields?.length ?? 0} onApproved={() => setEmailOpen(true)} />
 
             <div className="mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-4">
                 <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
-                <Fact label="Amount Due" value={formatCurrency(invoice.amount_due, cur)} />
+                <Fact label="Amount Due" value={isVoid ? "— (void)" : formatCurrency(invoice.amount_due, cur)} />
                 <Fact label="Due On" value={formatDate(invoice.due_date)} />
                 <Fact label="Total" value={formatCurrency(invoice.total, cur)} />
             </div>
 
             {/* The invoice as the customer sees it (same component as the editor's Preview) */}
-            <div className="mb-8">
+            <div className="relative mb-8">
+                {isVoid && (
+                    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden" aria-hidden>
+                        <span className="-rotate-[24deg] rounded-xl border-[6px] border-red-500/40 px-10 text-8xl font-black tracking-widest text-red-500/30">
+                            VOID
+                        </span>
+                    </div>
+                )}
                 <DocumentView
                     doc={viewFromInvoice(
                         invoice,
@@ -270,6 +305,22 @@ export default function InvoiceDetail() {
             )}
 
             <EmailInvoiceDialog open={emailOpen} onOpenChange={setEmailOpen} base={base} invoiceId={invoice.id} />
+            <VoidInvoiceDialog
+                base={base}
+                target={
+                    voidOpen
+                        ? {
+                              id: invoice.id,
+                              invoice_number: invoice.invoice_number,
+                              customer: customer ? customer.company || customer.name : "—",
+                              amount: formatCurrency(invoice.total, cur),
+                              sub: `${invoice.status.charAt(0).toUpperCase()}${invoice.status.slice(1)} · ${formatDate(invoice.issue_date)}`,
+                          }
+                        : null
+                }
+                onOpenChange={setVoidOpen}
+                onVoided={refreshAll}
+            />
 
             <Dialog open={paymentDialogOpen && canPay} onOpenChange={openPayment}>
                 <DialogContent>

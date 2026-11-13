@@ -39,7 +39,7 @@ router = APIRouter(
 
 # Drafts were never sent and cancelled invoices are void — neither belongs on
 # a statement (see statement_calc.py).
-_EXCLUDED = (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED)
+_EXCLUDED = (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.VOID)
 
 
 def _build(

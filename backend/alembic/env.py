@@ -15,7 +15,7 @@ from app.db.session import Base  # noqa: E402
 
 # Import every model module here so Base.metadata knows about all tables
 from app.models import (  # noqa: E402,F401
-    assistant_action, assistant_log, bill, bill_payment, business, customer, customer_document, estimate, invoice, notification, payment,
+    activity_log, assistant_action, assistant_log, bill, bill_payment, business, customer, customer_document, estimate, invoice, notification, payment,
     invoice_attachment, invoice_email, product_service, receipt, recurring_invoice, reminder, sales_tax, user, vendor,
 )
 # this is the Alembic Config object, which provides

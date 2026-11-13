@@ -318,3 +318,42 @@ def test_overtime_row_in_timesheet_is_overtime_hours():
 def test_names_with_ot_letters_are_not_overtime():
     from app.core.invoice_fill import _ot_base
     assert _ot_base("Scott Otto") is None and _ot_base("Priya Nair") is None
+
+
+# ---------------------------------------------------------------- where each value came from
+
+
+def test_sources_point_at_each_documents_field():
+    r = build_proposals(softcom_docs(), "Softcom Systems, Inc.", today=date(2026, 11, 3))
+    src = r["proposals"][0]["sources"]
+    assert src["currency"] == [["po", "currency"]] and src["terms"] == [["po", "payment_terms_days"]]
+    assert src["customer"] == [["po", "bill_to.name"]]
+    assert src["lines.0.unit_price"] == [["po", "resources.0.rate"]]
+    assert src["lines.0.quantity"] == [["timesheet", "timesheets.0.regular_hours"]]
+    assert src["lines.1.quantity"] == [["timesheet", "timesheets.0.overtime_hours"]]
+    assert src["lines.0.name"] == [["po", "resources.0.name"]]
+    assert "reference" not in src  # no PO number in any document
+
+
+def test_disagreeing_rate_names_the_other_document_until_checked():
+    po = {"resources": [{"name": "Rohan Verma", "rate": "85.00", "rate_unit": "hour"}], "currency": "USD"}
+    sow = {"resources": [{"name": "Rohan Verma", "rate": "80.00", "rate_unit": "hour"}]}
+    docs = [doc("sow", sow, all_hi(sow), 1), doc("po", po, all_hi(po), 2)]
+    p = build_proposals(docs, "X", today=date(2026, 11, 3))["proposals"][0]
+    assert "lines.0.unit_price" in p["review_fields"]
+    assert p["source_notes"]["lines.0.unit_price"] == "SOW says 80.00"
+    # "Looks right" on the PO's rate: the SOW no longer asks for a look.
+    checked = SourceDoc(id="po", doc_type="po", uploaded_at=docs[1].uploaded_at, values=po, confidence=all_hi(po),
+                        confirmed=frozenset({"resources.0.rate"}))
+    p = build_proposals([docs[0], checked], "X", today=date(2026, 11, 3))["proposals"][0]
+    assert "lines.0.unit_price" not in p["review_fields"]
+
+
+def test_folded_overtime_row_points_at_its_own_row():
+    po = {"resources": [{"name": "Priya Nair", "rate": "60.00", "rate_unit": "hour"},
+                        {"name": "Priya Nair — overtime", "rate": "75.00", "rate_unit": "hour"}]}
+    ts = {"timesheets": [{"name": "Priya Nair", "period_start": "2026-10-01", "period_end": "2026-10-31",
+                          "regular_hours": 160, "overtime_hours": 4}]}
+    r = build_proposals([doc("po", po, all_hi(po), 1), doc("timesheet", ts, all_hi(ts), 2)], "X", today=date(2026, 11, 3))
+    src = r["proposals"][0]["sources"]
+    assert src["lines.1.unit_price"] == [["po", "resources.1.rate"]]

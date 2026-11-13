@@ -25,6 +25,10 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
+    # All Activity: what this request changes was done by this person.
+    from app.core.activity import set_actor
+
+    set_actor(db, "you", user.id)
     return user
 def get_current_business(
     business_id: uuid.UUID,

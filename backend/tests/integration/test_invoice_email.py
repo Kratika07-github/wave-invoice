@@ -93,9 +93,9 @@ def test_ai_invoice_waiting_for_approval_and_cancelled(api, boxes, sent):
     assert r.status_code == 400 and "Approve it first" in r.json()["detail"] and sent == []
     p = plain(api)
     api.post(f"/invoices/{p['id']}/status", json={"status": "sent"})
-    api.post(f"/invoices/{p['id']}/status", json={"status": "cancelled"})
+    api.post(f"/invoices/{p['id']}/void", json={"reason": "wrong_details"})
     r = api.post(f"/invoices/{p['id']}/email", json=body)
-    assert r.status_code == 400 and "cancelled" in r.json()["detail"]
+    assert r.status_code == 404  # void: in the Archive, read-only
 
 
 def test_other_business_cant_use_my_mailbox(api, client, boxes, sent):

@@ -44,7 +44,7 @@ STATUS_WORDS = [
     ("draft", r"\bdrafts?\b"),
     ("sent", r"\bsent\b|\bbheji\b|\bbhej di"),
     ("viewed", r"\bviewed\b|\bdekh li"),
-    ("cancelled", r"\bcancel(l)?ed\b"),
+    ("void", r"\b(void|voided|cancel(l)?ed)\b"),
 ]
 
 

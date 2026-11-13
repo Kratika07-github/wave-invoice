@@ -33,6 +33,9 @@ import { EditColumnsDialog, LineItems, newLine, type DraftLine } from "@/compone
 import { FromDocumentsPanel } from "@/components/invoice-editor/FromDocumentsPanel"
 import { AiBillingPanel } from "@/components/invoice-editor/AiBillingPanel"
 import { ReviewHint, reviewCls } from "@/components/invoice-editor/ReviewHint"
+import { FieldSourcesContext, SourceTag, type FilledSource } from "@/components/invoice-editor/FieldSources"
+import { SourcePanel } from "@/components/documents/SourcePanel"
+import { BillingDetailsDialog } from "@/components/documents/BillingDetailsDialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -227,6 +230,29 @@ function reviewToPaths(review: Set<string>, lines: DraftLine[]): string[] {
     return out.sort()
 }
 
+// "from PO / MSA / Timesheet" labels after a fill: the proposal's sources,
+// keyed like the review set, with the value the fill put in each field.
+const SOURCE_TITLES: Record<string, string> = { reference: "P.O./S.O. number", currency: "Currency", terms: "Payment terms", customer: "Customer" }
+const LINE_TITLES: Record<string, string> = { name: "Item", quantity: "Quantity", unit_price: "Rate" }
+
+function sourcesOf(p: FillProposal, d: Draft, lineFor: (i: number) => DraftLine | undefined): Record<string, FilledSource> {
+    const out: Record<string, FilledSource> = {}
+    for (const [path, refs] of Object.entries(p.sources ?? {})) {
+        if (!refs?.length) continue
+        const m = /^lines\.(\d+)\.(\w+)$/.exec(path)
+        if (m) {
+            const line = lineFor(Number(m[1]))
+            const f = m[2] as "name" | "quantity" | "unit_price"
+            if (line && f in LINE_TITLES)
+                out[`${line.key}.${f}`] = { refs, filled: line[f], title: `${line.name || "Item"} · ${LINE_TITLES[f]}`, note: p.source_notes?.[path] }
+        } else if (path in SOURCE_TITLES) {
+            const filled = path === "reference" ? d.reference : path === "currency" ? d.currency : path === "terms" ? `${d.terms}|${d.end_date}` : d.customer_id
+            out[path] = { refs, filled, title: SOURCE_TITLES[path], note: p.source_notes?.[path] }
+        }
+    }
+    return out
+}
+
 function lineReviewKeys(paths: string[], i: number, line: DraftLine): string[] {
     return paths.filter((p) => p.startsWith(`lines.${i}.`)).map((p) => `${line.key}.${p.split(".")[2]}`)
 }
@@ -257,7 +283,11 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
     const [lineErrors, setLineErrors] = useState<Set<string>>(new Set())
     const topRef = useRef<HTMLDivElement>(null)
     // Fill from documents (invoices only)
-    const [fillMode, setFillMode] = useState<"manual" | "documents" | "ai">("manual")
+    // ?mode=ai / documents: from the search box ("ai billing history", "fill from documents")
+    const [fillMode, setFillMode] = useState<"manual" | "documents" | "ai">(() => {
+        const m = searchParams.get("mode")
+        return m === "ai" || m === "documents" ? m : "manual"
+    })
     const [review, setReview] = useState<Set<string>>(new Set())
     const [fill, setFill] = useState<FillSnapshot | null>(null)
     const [customerNote, setCustomerNote] = useState<string | null>(null)
@@ -268,6 +298,10 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
     // client's documents or the customer's saved headings).
     const [columnsAuto, setColumnsAuto] = useState(true)
     const [staleFrom, setStaleFrom] = useState<string | null>(null)
+    // Where each filled field came from (labels + the source panel).
+    const [sources, setSources] = useState<Record<string, FilledSource>>({})
+    const [sourceOpen, setSourceOpen] = useState<string | null>(null)
+    const [sourceDoc, setSourceDoc] = useState<string | null>(null)
 
     const base = business ? `/api/businesses/${business.id}` : ""
     const docBase = `${base}/${cfg.segment}`
@@ -514,6 +548,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         if (p.currency && !knownCurrency(p.currency)) r.add("currency")
         setDraft(next)
         setReview(r)
+        setSources(sourcesOf(p, next, (i) => lines[i]))
         setFill(snapshotOf(result, p, next))
         setFilledFor(draft.customer_id)
         setStaleFrom(null)
@@ -540,6 +575,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         })
         setColumnsAuto(true)
         setReview(new Set())
+        setSources({})
         setFill(null)
         setFilledFor(null)
         setStaleFrom(null)
@@ -602,6 +638,12 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         })
         setDraft(next)
         setReview(r)
+        setSources((old) => {
+            const fresh = sourcesOf(p, next, (i) => next.lines.find((l) => l.name === p.lines[i]?.name))
+            // A field the user had changed keeps its old label ("edited by you").
+            const keep = Object.fromEntries(Object.entries(old).filter(([k]) => !(k in fresh)))
+            return { ...keep, ...fresh }
+        })
         setFill(snapshotOf(result, p, next))
         alert(changed.length ? `Updated from the documents: ${changed.join(", ")}.` : "Nothing to update: the fields that changed in the documents were edited by you, so they were kept.")
     }
@@ -713,6 +755,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                 setPendingFiles([])
                 setErrors([])
                 setReview(new Set())
+                setSources({})
                 setFill(null)
                 setFilledFor(null)
                 setStaleFrom(null)
@@ -821,7 +864,9 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         )
     }
 
+    const openSource = sourceOpen ? sources[sourceOpen] : undefined
     return (
+        <FieldSourcesContext.Provider value={{ sources, open: setSourceOpen }}>
         <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
             {backLink}
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -937,9 +982,10 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
             <section className="mb-8 rounded-xl bg-white shadow-[0_2px_24px_rgba(15,23,42,0.10)]">
                 {/* Customer + meta */}
                 <div className="flex flex-col gap-8 p-6 md:flex-row md:justify-between">
+                    <div className="w-full md:max-w-md">
                     <CustomerCard
                         businessId={business.id}
-                        customers={customers}
+                        customers={customers.filter((c) => !c.archived_at || c.id === draft.customer_id)}
                         value={draft.customer_id}
                         onChange={(cid) => {
                             set("customer_id", cid)
@@ -965,6 +1011,8 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                         flaggedNote={customerNote}
                         onSeen={() => seen("customer")}
                     />
+                    <SourceTag k="customer" value={draft.customer_id} />
+                    </div>
                     <div className="grid w-full grid-cols-[minmax(110px,auto)_1fr] items-center gap-x-6 gap-y-4 md:max-w-md">
                         <label htmlFor="doc-number" className="text-right font-semibold text-slate-700">
                             {cfg.numberLabel}
@@ -984,6 +1032,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                                 className={cn(fieldCls, review.has("reference") && reviewCls)}
                             />
                             <ReviewHint show={review.has("reference")} />
+                            <SourceTag k="reference" value={draft.reference} />
                         </div>
 
                         <label htmlFor="doc-date" className="text-right font-semibold text-slate-700">
@@ -1027,6 +1076,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                                 <ChevronDown className="pointer-events-none absolute right-0 size-3.5" />
                             </div>
                             <ReviewHint show={review.has("terms")} />
+                            <SourceTag k="terms" value={`${draft.terms}|${draft.end_date}`} className="mt-1 block" />
                         </div>
                     </div>
                 </div>
@@ -1137,6 +1187,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                         <span className="w-36 text-right font-semibold tabular-nums text-slate-900">{formatCurrency(math.total, cur)}</span>
                     </div>
                     {review.has("currency") && <ReviewHint show className="mr-40" />}
+                    {sources.currency && <SourceTag k="currency" value={draft.currency} className="mr-40" />}
 
                     {foreign && (
                         <div className="flex w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-700">
@@ -1292,7 +1343,37 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                     <DocumentView doc={previewModel(draft)} business={business} logoVersion={logoVersion} />
                 </DialogContent>
             </Dialog>
+
+            {/* Where a filled field came from (click "from PO" etc.) */}
+            <Dialog open={!!openSource} onOpenChange={(v) => !v && setSourceOpen(null)}>
+                <DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto p-0 sm:max-w-md">
+                    <DialogHeader className="sr-only">
+                        <DialogTitle>Where this came from</DialogTitle>
+                    </DialogHeader>
+                    {openSource && (
+                        <SourcePanel
+                            businessId={business.id}
+                            title={openSource.title}
+                            refs={openSource.refs}
+                            onClose={() => setSourceOpen(null)}
+                            onChange={(docId) => setSourceDoc(docId)}
+                            onConfirmed={(ref) => {
+                                const key = sourceOpen!
+                                seen(key)
+                                setSources((all) => {
+                                    const cur = all[key]
+                                    if (!cur) return all
+                                    const refs = cur.refs.map((r) => (r.doc_id === ref.doc_id && r.path === ref.path ? ref : r))
+                                    return { ...all, [key]: { ...cur, refs } }
+                                })
+                            }}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
+            <BillingDetailsDialog businessId={business.id} docId={sourceDoc} onClose={() => setSourceDoc(null)} />
         </div>
+        </FieldSourcesContext.Provider>
     )
 }
 

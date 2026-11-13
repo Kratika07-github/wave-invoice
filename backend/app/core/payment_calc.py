@@ -23,7 +23,7 @@ def _recompute_invoice_status(invoice: Invoice, amount_paid: Decimal) -> None:
     and never auto-downgrades OVERDUE (that's mark_overdue_invoices' job,
     not this function's)."""
     invoice.amount_paid = amount_paid
-    if invoice.status in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED):
+    if invoice.status in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.VOID):
         return
 
     if amount_paid >= invoice.total and invoice.total > 0:
@@ -44,7 +44,7 @@ def record_payment(
     reference: str | None,
     notes: str | None,
 ) -> Payment:
-    if invoice.status in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED):
+    if invoice.status in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.VOID):
         raise ValueError(f"Cannot record a payment against a {invoice.status.value} invoice")
     if amount <= 0:
         raise ValueError("Payment amount must be positive")

@@ -1,5 +1,5 @@
 title: What the statuses mean
-questions: status ka matlab | what does viewed mean | overdue kab hota hai | partially paid matlab | invoice statuses | cancelled matlab
+questions: status ka matlab | what does viewed mean | overdue kab hota hai | partially paid matlab | invoice statuses | cancelled matlab | void matlab
 related: invoice-tabs, record-payment
 link: 
 ---
@@ -7,4 +7,4 @@ link:
 - **Sent**: sent to the customer. **Viewed**: marked as seen by the customer (set by hand for now).
 - **Partially Paid**: some payment recorded. **Paid**: fully paid.
 - **Overdue**: sent, not fully paid, and the due date has passed.
-- **Cancelled**: not to be paid.
+- **Void**: a sent invoice taken back (with a reason). It's kept in the Archive for your records and isn't to be paid.

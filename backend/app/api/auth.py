@@ -39,7 +39,22 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     access_token = create_access_token(subject=str(user.id))
+    _signed_in(db, user)
     return Token(access_token=access_token)
+
+
+def _signed_in(db: Session, user: User) -> None:
+    """All Activity: "You signed in", in each of this person's businesses."""
+    try:
+        from app.core import activity
+        from app.models.business import BusinessMember
+
+        activity.set_actor(db, "you", user.id)
+        for (bid,) in db.query(BusinessMember.business_id).filter(BusinessMember.user_id == user.id):
+            activity.record(db, bid, "account", "account", "signed in")
+        db.commit()
+    except Exception:  # noqa: BLE001 - signing in must never fail because of the log
+        db.rollback()
 
 
 @router.get("/me", response_model=UserOut)

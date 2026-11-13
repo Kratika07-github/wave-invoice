@@ -61,7 +61,7 @@ def test_timesheet_problems(api, monkeypatch):
     assert by_kind(api, "timesheet_received") == []
 
 
-def test_approve_reject_send_cancel_say_who(api):
+def test_approve_reject_send_void_say_who(api):
     no_daily(api)
     brightline(api)
     ts_upload(api, "Timesheet_Arjun_Mehta_Oct2026.xlsx")
@@ -74,9 +74,9 @@ def test_approve_reject_send_cancel_say_who(api):
     cid = api.customer("Plain Co")
     plain = api.invoice(cid)
     api.post(f"/invoices/{plain['id']}/status", json={"status": "sent"})
-    api.post(f"/invoices/{plain['id']}/status", json={"status": "cancelled"})
+    api.post(f"/invoices/{plain['id']}/void", json={"reason": "duplicate"})
     assert by_kind(api, "invoice_sent")[0]["message"] == f"{plain['invoice_number']} marked as sent by {me}"
-    assert by_kind(api, "invoice_cancelled")[0]["message"] == f"{plain['invoice_number']} cancelled by {me}"
+    assert by_kind(api, "invoice_voided")[0]["message"] == f"{plain['invoice_number']} voided by {me}: Duplicate invoice"
 
 
 def test_reject_and_chat_actions_notify(api):

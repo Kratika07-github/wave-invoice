@@ -246,6 +246,8 @@ def assign_timesheet(doc_id: uuid.UUID, payload: AssignIn, db: Session = Depends
     customer = db.query(Customer).filter(Customer.id == payload.customer_id, Customer.business_id == business.id).first()
     if customer is None:
         raise HTTPException(status_code=404, detail="Customer not found")
+    if customer.archived_at is not None and customer.id != doc.customer_id:
+        raise HTTPException(status_code=400, detail=f"{customer.company or customer.name} is archived. Restore it on its page first.")
     doc.customer_id = customer.id
     db.commit()
     db.refresh(doc)

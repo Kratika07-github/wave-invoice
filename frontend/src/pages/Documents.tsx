@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, type DragEvent, type FormEvent } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, CircleCheck, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleAlert, Upload, UserPlus, X } from "lucide-react"
+import { Archive, CircleAlert, CircleCheck, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleAlert, Upload, UserPlus, X } from "lucide-react"
 import { apiDownload, apiGet, apiSend, apiUploadMany } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { ACCEPTED_FILES, DOC_TYPES, type DocType } from "@/lib/customer-documents"
@@ -10,14 +10,15 @@ import type { CustomerLite } from "@/lib/invoice-types"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { BillingDetailsDialog } from "@/components/documents/BillingDetailsDialog"
+import { ByCustomer } from "@/components/documents/ByCustomer"
 
 // ---------------------------------------------------------------------------
 // Shapes of backend/app/api/document_inbox.py
 // ---------------------------------------------------------------------------
 
-type State = "assigned" | "new_customer" | "needs_input" | "reading" | "unread"
+type State = "assigned" | "new_customer" | "needs_input" | "reading" | "unread" | "archived"
 
-type NewCustomer = { company: string; name: string; email: string | null; billing_address: string | null }
+type NewCustomer = { company: string; name: string; email: string | null; phone?: string | null; billing_address: string | null }
 
 type InboxDoc = {
     id: string
@@ -36,18 +37,19 @@ type InboxDoc = {
     bill_to: string | null
     suggestions: string[]
     new_customer: NewCustomer | null
+    /** state "archived": the document is for this archived customer */
+    archived?: { id: string; name: string } | null
     review_count: number
 }
 
 type CompanyNames = { name: string; other_names: string[] }
 
-const FILTERS: { key: "all" | "needs" | "new" | "filed" | "reading"; label: string; match: (d: InboxDoc) => boolean }[] = [
-    { key: "all", label: "All", match: () => true },
-    { key: "needs", label: "Needs Your Input", match: (d) => d.state === "needs_input" || d.state === "unread" },
-    { key: "new", label: "New Customers", match: (d) => d.state === "new_customer" },
-    { key: "filed", label: "Filed", match: (d) => d.state === "assigned" },
-    { key: "reading", label: "Reading", match: (d) => d.state === "reading" },
+// Shown in a yellow alert only when there are some (no filter chips).
+const FILTERS: { key: "needs" | "new"; one: string; many: string; match: (d: InboxDoc) => boolean }[] = [
+    { key: "needs", one: "1 document needs your input", many: "documents need your input", match: (d) => d.state === "needs_input" || d.state === "unread" || d.state === "archived" },
+    { key: "new", one: "1 is from a new customer", many: "are from new customers", match: (d) => d.state === "new_customer" },
 ]
+type View = "all" | "customer"
 
 export default function Documents() {
     const { business } = useBusiness()
@@ -55,7 +57,21 @@ export default function Documents() {
     const inputRef = useRef<HTMLInputElement>(null)
     const [dragging, setDragging] = useState(false)
     const [rejected, setRejected] = useState<{ filename: string; reason: string }[]>([])
-    const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all")
+    // ?filter=needs / new (the alert's list), ?view=customer or ?filter=filed (By Customer): opened from the search box
+    const [params] = useSearchParams()
+    const filterOf = (v: string | null) => FILTERS.find((f) => f.key === v)?.key ?? null
+    const viewOf = (view: string | null, f: string | null): View | null => (view === "customer" || f === "filed" ? "customer" : view === "all" || filterOf(f) ? "all" : null)
+    const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"] | null>(() => filterOf(params.get("filter")))
+    const [view, setView] = useState<View>(() => viewOf(params.get("view"), params.get("filter")) ?? "all")
+    const filterLink = params.get("filter")
+    const viewLink = params.get("view")
+    useEffect(() => {
+        const f = filterOf(filterLink)
+        if (f) setFilter(f)
+        const v = viewOf(viewLink, filterLink)
+        if (v) setView(v)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterLink, viewLink])
     const [creating, setCreating] = useState<InboxDoc | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     const [detailsId, setDetailsId] = useState<string | null>(null)
@@ -74,7 +90,7 @@ export default function Documents() {
         queryFn: () => apiGet<CustomerLite[]>(`/api/businesses/${business!.id}/customers`),
         enabled: !!business,
     })
-    const customers = customersQ.data ?? []
+    const customers = (customersQ.data ?? []).filter((c) => !c.archived_at) // archived: not offered for filing
 
     function refresh() {
         queryClient.invalidateQueries({ queryKey: listKey })
@@ -91,7 +107,8 @@ export default function Documents() {
         },
         onSuccess: (res) => {
             setRejected(res.rejected)
-            setFilter("all")
+            setFilter(null)
+            setView("all")
             refresh()
         },
         onError: (e) => setNotice((e as Error).message),
@@ -101,6 +118,12 @@ export default function Documents() {
             const { id, ...body } = v
             return apiSend<InboxDoc>("PATCH", `${base}/${id}`, body)
         },
+        onSuccess: refresh,
+        onError: (e) => setNotice((e as Error).message),
+    })
+    // Restore the archived customer: the waiting document (and any other for it) is filed under it.
+    const restoreFor = useMutation({
+        mutationFn: (customerId: string) => apiSend("POST", `/api/businesses/${business!.id}/customers/${customerId}/restore`),
         onSuccess: refresh,
         onError: (e) => setNotice((e as Error).message),
     })
@@ -126,8 +149,11 @@ export default function Documents() {
         pick(e.dataTransfer.files)
     }
 
-    const counts = Object.fromEntries(FILTERS.map((f) => [f.key, docs.filter(f.match).length]))
-    const shown = docs.filter(FILTERS.find((f) => f.key === filter)!.match)
+    const counts = Object.fromEntries(FILTERS.map((f) => [f.key, docs.filter(f.match).length])) as Record<(typeof FILTERS)[number]["key"], number>
+    const active = filter && counts[filter] > 0 ? FILTERS.find((f) => f.key === filter)! : null
+    const shown = active ? docs.filter(active.match) : docs
+    const filedCount = new Set(docs.filter((d) => d.customer_id).map((d) => d.customer_id)).size
+    const openFile = (id: string, name: string) => apiDownload(`${base}/${id}/file`, undefined, name).catch((e) => setNotice((e as Error).message))
 
     return (
         <div className="mx-auto max-w-5xl pb-24">
@@ -173,27 +199,53 @@ export default function Documents() {
             )}
 
             {docs.length > 0 && (
-                <div role="tablist" aria-label="Filter Documents" className="mt-6 flex flex-wrap gap-2">
-                    {FILTERS.map((f) => (
+                <div role="tablist" aria-label="Documents View" className="mt-6 flex gap-6 border-b border-slate-200 text-sm">
+                    {(
+                        [
+                            ["all", "All Documents", docs.length],
+                            ["customer", "By Customer", filedCount],
+                        ] as const
+                    ).map(([key, label, n]) => (
                         <button
-                            key={f.key}
+                            key={key}
                             type="button"
                             role="tab"
-                            aria-selected={filter === f.key}
-                            onClick={() => setFilter(f.key)}
+                            aria-selected={view === key}
+                            onClick={() => setView(key)}
                             className={cn(
-                                "rounded-full border px-3 py-1.5 text-sm font-medium",
-                                filter === f.key ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                                "-mb-px border-b-2 pb-2 font-medium",
+                                view === key ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
                             )}
                         >
-                            {f.label}
-                            <span className={cn("ml-1.5 tabular-nums", filter === f.key ? "text-blue-100" : "text-slate-500")}>{counts[f.key]}</span>
+                            {label} <span className="tabular-nums">({n})</span>
                         </button>
                     ))}
                 </div>
             )}
 
-            {docsQ.isLoading ? (
+            {view === "all" && (counts.needs > 0 || counts.new > 0) && (
+                <div role="status" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+                    <TriangleAlert className="size-4 shrink-0" />
+                    {FILTERS.filter((f) => counts[f.key] > 0).map((f) => (
+                        <span key={f.key}>
+                            <span className="font-semibold">{counts[f.key] === 1 ? f.one : `${counts[f.key]} ${f.many}`}</span>{" "}
+                            {active?.key === f.key ? (
+                                <button type="button" onClick={() => setFilter(null)} className="font-semibold text-blue-700 underline">
+                                    Show All
+                                </button>
+                            ) : (
+                                <button type="button" onClick={() => setFilter(f.key)} className="font-semibold text-blue-700 underline">
+                                    Show
+                                </button>
+                            )}
+                        </span>
+                    ))}
+                </div>
+            )}
+
+            {view === "customer" && business ? (
+                <ByCustomer businessId={business.id} onOpenDoc={openFile} />
+            ) : docsQ.isLoading ? (
                 <div className="mt-4 h-40 animate-pulse rounded-lg bg-slate-100" />
             ) : docs.length === 0 ? (
                 <p className="mt-6 text-sm text-slate-500">No documents yet.</p>
@@ -207,7 +259,7 @@ export default function Documents() {
                                 <FileText className="size-4 shrink-0 text-slate-500" />
                                 <button
                                     type="button"
-                                    onClick={() => apiDownload(`${base}/${d.id}/file`, undefined, d.original_filename).catch((e) => setNotice((e as Error).message))}
+                                    onClick={() => openFile(d.id, d.original_filename)}
                                     className="min-w-0 truncate text-left font-medium text-slate-900 hover:text-blue-700 hover:underline"
                                     title={d.original_filename}
                                 >
@@ -237,7 +289,7 @@ export default function Documents() {
                                 )}
                             >
                                 {d.review_count > 0 && <TriangleAlert className="size-3.5" />}
-                                {d.review_count > 0 ? `${d.review_count} to check` : "Details"}
+                                {d.review_count > 0 ? `${d.review_count} to check` : "Billing Details"}
                             </button>
                             <div className="md:w-80">
                                 <Filing
@@ -246,6 +298,7 @@ export default function Documents() {
                                     onFile={(cid) => fileDoc.mutate({ id: d.id, customer_id: cid })}
                                     onCreate={() => setCreating(d)}
                                     onRetry={() => retry.mutate(d.id)}
+                                    onRestore={(cid) => restoreFor.mutate(cid)}
                                 />
                             </div>
                             <button
@@ -285,9 +338,11 @@ function Filing({
     onFile,
     onCreate,
     onRetry,
+    onRestore,
 }: {
     doc: InboxDoc
     customers: CustomerLite[]
+    onRestore?: (customerId: string) => void
     onFile: (customerId: string | null) => void
     onCreate: () => void
     onRetry: () => void
@@ -315,7 +370,7 @@ function Filing({
                         Change
                     </button>
                 )}
-                {doc.reason && doc.source === "inbox" && <span className="w-full text-slate-500">{doc.reason}</span>}
+                {worthNoting(doc) && <span className="w-full text-amber-800">{worthNoting(doc)}</span>}
             </span>
         )
     }
@@ -338,6 +393,29 @@ function Filing({
                 <button type="button" onClick={() => setChanging(false)} aria-label="Cancel" className="text-slate-400 hover:text-slate-700">
                     <X className="size-4" />
                 </button>
+            </span>
+        )
+    }
+    if (doc.state === "archived" && doc.archived) {
+        const a = doc.archived
+        return (
+            <span className="flex flex-col gap-1.5 text-xs">
+                <span className="inline-flex items-center gap-1 font-medium text-amber-800">
+                    <Archive className="size-3.5 shrink-0" /> This is for {a.name}, which is archived.
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => onRestore?.(a.id)} className="rounded-full bg-blue-700 px-3 py-1 font-semibold text-white hover:bg-blue-800">
+                        Restore &amp; Save Here
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => onFile(a.id)}
+                        className="rounded-full border border-slate-300 px-3 py-1 font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        Save Without Restoring
+                    </button>
+                    {customers.length > 0 && <CustomerPicker customers={customers} suggested={[]} onPick={onFile} label="or file under…" />}
+                </span>
             </span>
         )
     }
@@ -382,6 +460,26 @@ function Filing({
             {picker}
         </span>
     )
+}
+
+// The line under a filed document, only when it's worth a look: the document
+// names the customer differently, or it was matched by email only. "Filed by
+// you" and a plain same-name match say nothing new.
+const _NOISE = new Set(["inc", "llc", "ltd", "pvt", "private", "limited", "corp", "corporation", "co", "the", "company"])
+const nameKey = (s: string) =>
+    s
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .split(" ")
+        .filter((w) => w && !_NOISE.has(w))
+        .join(" ")
+
+function worthNoting(doc: InboxDoc): string | null {
+    if (doc.source !== "inbox" || !doc.reason || doc.filed_by_user) return null
+    const m = /^Bills "(.+?)"/.exec(doc.reason)
+    if (m) return doc.customer_name && nameKey(m[1]) !== nameKey(doc.customer_name.replace(/ \(archived\)$/, "")) ? `The document bills "${m[1]}" — check this is the right customer.` : null
+    if (doc.reason.startsWith("Invoices go to")) return `${doc.reason} — check this is the right customer.`
+    return null
 }
 
 function CustomerPicker({
@@ -546,7 +644,7 @@ function NewCustomerForm({
         company: nc?.company ?? doc.bill_to ?? "",
         name: nc?.name ?? "Accounts Payable",
         email: nc?.email ?? "",
-        phone: "",
+        phone: nc?.phone ?? "",
         billing_address: nc?.billing_address ?? "",
     })
     const [error, setError] = useState<string | null>(null)

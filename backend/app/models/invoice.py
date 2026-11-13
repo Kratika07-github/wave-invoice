@@ -20,7 +20,19 @@ class InvoiceStatus(str, enum.Enum):
     PARTIALLY_PAID = "partially_paid"
     PAID = "paid"
     OVERDUE = "overdue"
-    CANCELLED = "cancelled"
+    CANCELLED = "cancelled"  # old: replaced by VOID (existing rows were moved to void)
+    VOID = "void"  # a sent invoice taken back: kept in the Archive for the records, number never reused
+
+
+# Why an invoice was voided (shown in the Archive and on the invoice).
+VOID_REASONS = {
+    "wrong_details": "Wrong amount or details",
+    "duplicate": "Duplicate invoice",
+    "customer_cancelled": "Customer cancelled the work",
+    "other": "Other",
+    "cancelled_before": "Cancelled before void was added",
+    "deleted_before": "Deleted before void was added",
+}
 
 
 class Invoice(Base):
@@ -88,10 +100,21 @@ class Invoice(Base):
     restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # payment reminders switched off for this invoice ("they said they'll pay next week")
     reminders_paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Void (a sent invoice taken back): why, a note, when and by whom. A void
+    # invoice also has deleted_at set (it's in the Archive) but can't be
+    # restored or deleted.
+    void_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    void_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     line_items: Mapped[list["InvoiceLineItem"]] = relationship(
         back_populates="invoice", cascade="all, delete-orphan", order_by="InvoiceLineItem.sort_order"
     )
+
+    @property
+    def void_reason_label(self) -> str | None:
+        return VOID_REASONS.get(self.void_reason or "", self.void_reason) if self.void_reason else None
 
     @property
     def tax_breakdown(self) -> list[dict]:

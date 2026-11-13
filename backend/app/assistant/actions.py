@@ -8,7 +8,7 @@
   * check_mail  read the connected mailboxes now (changes nothing of yours,
              so it runs straight away);
   * mark_sent  a (non-AI) draft -> Sent (status only: the app sends no email);
-  * cancel_invoice  an invoice -> Cancelled (can't be undone: the app has no way back);
+  * cancel_invoice  "void / cancel INV-x": switched off, chat shows how to void it in the app (needs a reason);
   * archive  move an invoice to the Archive ("delete" in the app; restorable);
   * take_file  take a file from an email that wasn't taken ("Take this file");
   * create_customer  add a customer: name (+ email / phone if given), the
@@ -53,7 +53,7 @@ INTENT = {k: f"action_{k}" for k in KINDS}  # what the chat reports as the inten
 
 # Switched off in chat for now (user's call, 5 Nov 2026: "baad mei dekhenge"). The code stays;
 # asking for one of these gets where to do it in the app instead. Empty this set to switch them back on.
-OFF = {"payment", "check_mail", "take_file", "create_customer"}
+OFF = {"payment", "check_mail", "take_file", "create_customer", "cancel_invoice"}  # void needs a reason: done in the app
 
 
 def off_reply(kind: str, invoice: dict | None = None) -> dict:
@@ -76,6 +76,12 @@ def off_reply(kind: str, invoice: dict | None = None) -> dict:
                         + steps.get("customer-add", "Use **Customers → New Customer**."),
                 "items": [], "buttons": [R.link_button("Open Customers", "/sales/customers"),
                                          R.ask_button("Edit A Customer", "help", topic="customer-edit")]}
+    if kind == "cancel_invoice":
+        return {"text": "Voiding an invoice isn't done from chat: it needs a reason and can't be undone. "
+                        "Here's how to do it in the app:\n\n"
+                        + steps.get("cancel-invoice", "Open the invoice and use **Void Invoice**."),
+                "items": [], "buttons": open_inv + [R.link_button("Open Invoices", "/sales/invoices"),
+                                                    R.ask_button("Delete vs Void", "help", topic="archive")]}
     return R.clarify("I can't do that from chat yet.", [])
 
 # ------------------------------------------------------------------ what was asked
@@ -326,6 +332,12 @@ def preview(db: Session, business: Business, today: date, kind: str, slots, ques
         return _preview_take_file(db, business, today, slots, names, question, extra or {})
     if kind == "create_customer":
         return _preview_create_customer(db, business, question or "")
+    if kind == "cancel_invoice":
+        return {"text": "Voiding an invoice isn't done from chat: it needs a reason and can't be undone. "
+                        "Here's how to do it in the app:\n\n"
+                        + steps.get("cancel-invoice", "Open the invoice and use **Void Invoice**."),
+                "items": [], "buttons": open_inv + [R.link_button("Open Invoices", "/sales/invoices"),
+                                                    R.ask_button("Delete vs Void", "help", topic="archive")]}
     return R.clarify("I can't do that from chat yet.", [])
 
 
@@ -399,7 +411,8 @@ def _preview_reject(db, business, today, inv, names, question) -> dict:
 
 
 def _payable(inv: Invoice) -> bool:
-    return inv.deleted_at is None and inv.status not in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.PAID) \
+    return inv.deleted_at is None and inv.status not in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED, InvoiceStatus.VOID,
+                                                          InvoiceStatus.PAID) \
         and D._due(inv) > 0
 
 
@@ -423,8 +436,8 @@ def _preview_payment(db, business, today, slots, inv, names, question) -> dict:
         return R.clarify(f"{inv.invoice_number} is in the Archive. Restore it first to record a payment.", link)
     if inv.status == InvoiceStatus.DRAFT:
         return R.clarify(f"{inv.invoice_number} is still a draft. A payment can be recorded once it's approved / sent.", link)
-    if inv.status == InvoiceStatus.CANCELLED:
-        return R.clarify(f"{inv.invoice_number} is cancelled, so a payment can't be recorded on it.", link)
+    if inv.status in (InvoiceStatus.CANCELLED, InvoiceStatus.VOID):
+        return R.clarify(f"{inv.invoice_number} is void, so a payment can't be recorded on it.", link)
     due = D._due(inv)
     if due <= 0:
         return R.clarify(f"{inv.invoice_number} is already fully paid.", link)
@@ -504,7 +517,7 @@ def _choose(db, business, today, slots, kind: str, fits, names, none_text: str, 
 def _preview_mark_sent(db, business, today, slots, inv, names, question) -> dict:
     if inv is None:
         inv, ask = _choose(db, business, today, slots, "mark_sent",
-                           lambda i: i.status == InvoiceStatus.DRAFT and not D._awaiting(i), names,
+                           lambda i: i.status == InvoiceStatus.DRAFT, names,
                            "There are no draft invoices to mark as sent", "Which draft should I mark as sent?")
         if ask:
             return ask
@@ -567,16 +580,19 @@ def _preview_archive(db, business, today, slots, inv, names, question) -> dict:
                          [R.link_button("Open Invoices", "/sales/invoices")])
     if inv is None:
         inv, ask = _choose(db, business, today, slots, "archive",
-                           lambda i: i.status == InvoiceStatus.DRAFT or not _has_payments(db, i), names,
-                           "There are no invoices that can be moved to the Archive", "Which invoice should I move to the Archive?")
+                           lambda i: i.status == InvoiceStatus.DRAFT, names,
+                           "There are no draft invoices to delete (only drafts can be deleted; a sent invoice is voided in the app)",
+                           "Which draft should I move to the Archive?")
         if ask:
             return ask
     link = [R.link_button(f"Open {inv.invoice_number}", f"/sales/invoices/{inv.id}")]
     if inv.deleted_at is not None:
         return R.clarify(f"{inv.invoice_number} is already in the Archive.", link)
-    if inv.status != InvoiceStatus.DRAFT and _has_payments(db, inv):
-        return R.clarify(f"{inv.invoice_number} has payments recorded, so it can't be moved to the Archive. Cancel it instead.",
-                         [R.ask_button(f"Cancel {inv.invoice_number}", "action_cancel_invoice", invoice=inv.invoice_number)] + link)
+    if inv.status != InvoiceStatus.DRAFT:
+        return R.clarify(f"{inv.invoice_number} was sent ({_status_text(inv, today)}), so it isn't deleted: a sent invoice is "
+                         "**voided** instead (with a reason) and kept in the Archive for your records. Do it in the app: open it, "
+                         "press **Void Invoice**.",
+                         [R.ask_button("How do I void an invoice?", "help", topic="cancel-invoice")] + link)
     if D._awaiting(inv):
         return R.clarify(f"{inv.invoice_number} was made by AI billing and is waiting for approval: reject it instead "
                          "(that moves it to the Archive and AI billing won't make it again).",
@@ -702,7 +718,8 @@ def _preview_create_customer(db, business, question: str) -> dict:
     data = {k: v for k, v in f.items() if v}
     if data.get("name") and _existing_customer(db, business, data["name"]):
         same = _existing_customer(db, business, data["name"])
-        return R.clarify(f"{data['name']} is already a customer, so I didn't add it again.",
+        return R.clarify(f"{data['name']} is already a customer{' (archived: restore it on its page)' if same.archived_at else ''}, "
+                         "so I didn't add it again.",
                          [R.link_button(f"Open {data['name']}", f"/sales/customers/{same.id}"),
                           R.ask_button("Customer Details", "customer_details", customer_id=str(same.id))])
     form = {"kind": "create_customer", "data": data, "ask": _next_field(data), "question": (question or "")[:300]}
@@ -729,7 +746,8 @@ def form_step(db, business, form: dict, answer: str | None, skip: bool = False) 
             return _form_ask(form, "The name is needed to add a customer."), form, None
         same = _existing_customer(db, business, value)
         if same is not None:
-            return (_form_ask(form, f"**{value}** is already a customer. Type a different name, or Cancel."), form, None)
+            note = " (archived: restore it on its page)" if same.archived_at else ""
+            return (_form_ask(form, f"**{value}** is already a customer{note}. Type a different name, or Cancel."), form, None)
         value = value[:120]
     elif key == "email" and value:
         m = _EMAIL.fullmatch(value.strip(" .,")) if value else None
@@ -868,12 +886,11 @@ def confirm(db: Session, business: Business, user, action_id, background: Backgr
             restore_invoice(uuid.UUID(p["invoice_id"]), db, business)
             text = f"Done: **{p['number']}** restored. It's in the **Restored** tab."
             buttons = [R.link_button(f"Open {p['number']}", f"/sales/invoices/{p['invoice_id']}")]
-        elif row.action in ("mark_sent", "cancel_invoice"):
+        elif row.action == "mark_sent":
             from app.api.invoices import update_invoice_status  # noqa: PLC0415
             from app.schemas.invoice import InvoiceStatusUpdate  # noqa: PLC0415
-            to = InvoiceStatus.SENT if row.action == "mark_sent" else InvoiceStatus.CANCELLED
-            update_invoice_status(uuid.UUID(p["invoice_id"]), InvoiceStatusUpdate(status=to), db, business, user)
-            text = f"Done: **{p['number']}** is now **{'Sent' if to == InvoiceStatus.SENT else 'Cancelled'}**."
+            update_invoice_status(uuid.UUID(p["invoice_id"]), InvoiceStatusUpdate(status=InvoiceStatus.SENT), db, business, user)
+            text = f"Done: **{p['number']}** is now **Sent**."
             buttons = [R.link_button(f"Open {p['number']}", f"/sales/invoices/{p['invoice_id']}")]
         elif row.action == "archive":
             from app.api.invoices import delete_invoice  # noqa: PLC0415

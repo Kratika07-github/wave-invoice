@@ -102,11 +102,32 @@ def app_mailboxes(db: Session, business_id, only_enabled: bool = True) -> list:
 
 
 def env_mailbox_used(db: Session, business_id) -> bool:
-    """The .env mailbox (older setup) is read too, unless the same address is connected in the app."""
+    """The .env mailbox (older setup) is read too, unless the same address is connected in the app.
+    It belongs to one business only: with several businesses on one login, the
+    first one made (else the same timesheet would be taken into each of them)."""
     if not is_configured():
         return False
     user = settings.imap_user.strip().lower()
-    return not any(m.address == user for m in app_mailboxes(db, business_id, only_enabled=False))
+    if any(m.address == user for m in app_mailboxes(db, business_id, only_enabled=False)):
+        return False
+    return _first_business_of_its_people(db, business_id)
+
+
+def _first_business_of_its_people(db: Session, business_id) -> bool:
+    from app.models.business import Business, BusinessMember
+
+    me = db.get(Business, business_id)
+    if me is None:
+        return False
+    people = db.query(BusinessMember.user_id).filter(BusinessMember.business_id == business_id)
+    older = (
+        db.query(Business.id)
+        .join(BusinessMember, BusinessMember.business_id == Business.id)
+        .filter(BusinessMember.user_id.in_(people), Business.id != business_id,
+                (Business.created_at < me.created_at) | ((Business.created_at == me.created_at) & (Business.id < me.id)))
+        .first()
+    )
+    return older is None
 
 
 def has_mailbox(db: Session, business_id) -> bool:
@@ -666,12 +687,12 @@ def check_mailbox(business_id) -> dict:
     """Read new mails for this business. Returns {"documents": [ids], "messages": n,
     "error": str | None, "busy": bool}. The new documents still need reading
     (process_documents)."""
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
 
     with _check_lock(business_id) as free:
         if not free:
             return {"documents": [], "messages": 0, "error": None, "busy": True}
-        db = SessionLocal()
+        db = background_session("mail")
         try:
             intake = _intake_of(db, business_id)
             if intake is None or not intake.enabled:
@@ -914,11 +935,11 @@ def process_documents(doc_ids: list[uuid.UUID]) -> None:
 
 def stuck_documents(business_id) -> list[uuid.UUID]:
     """Emailed files left "being read" (e.g. the backend restarted meanwhile)."""
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
     from app.models.customer_document import CustomerDocument
 
     now = datetime.now(timezone.utc)
-    db = SessionLocal()
+    db = background_session("mail")
     try:
         return [r[0] for r in db.query(CustomerDocument.id).filter(
             CustomerDocument.business_id == business_id, CustomerDocument.upload_source == "email",
@@ -955,11 +976,11 @@ def _due(intake, now: datetime) -> bool:
 
 def poll_once() -> None:
     """One round (every minute): check each switched-on mailbox whose time has come."""
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
     from app.models.email_intake import EmailIntake
 
     now = datetime.now(timezone.utc)
-    db = SessionLocal()
+    db = background_session("mail")
     try:
         ids = [i.business_id for i in db.query(EmailIntake).filter(EmailIntake.enabled.is_(True)) if _due(i, now)]
         forget_old_not_taken(db)

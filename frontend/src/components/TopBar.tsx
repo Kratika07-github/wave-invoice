@@ -17,6 +17,8 @@ import { ConfirmDialog, ConfirmNote } from "@/components/ConfirmDialog"
 import { UserAvatar, displayNameOf, initialsOf, squarePhoto } from "@/components/UserAvatar"
 import { NotificationRow, useMarkAllRead, useNotificationFeed, useOpenNotification } from "@/components/notifications"
 import { NotificationToasts } from "@/components/NotificationToasts"
+import { GlobalSearch } from "@/components/GlobalSearch"
+import { BusinessSwitcher } from "@/components/BusinessSwitcher"
 
 function Notifications() {
     const feedQ = useNotificationFeed({ limit: 8 })
@@ -251,14 +253,18 @@ function UserMenu() {
 
 export function TopBar() {
     return (
-        <header className="sticky top-0 z-30 flex print:hidden h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-5">
+        <header className="sticky top-0 z-30 flex print:hidden h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:gap-4 sm:px-5">
             <Link to="/" className="flex items-center gap-2 text-2xl font-bold tracking-tight text-blue-900">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-blue-600 text-white">
                     <BookOpen className="size-5" />
                 </span>
                 {APP_NAME}
             </Link>
+            <div className="flex min-w-0 flex-1 justify-center">
+                <GlobalSearch />
+            </div>
             <div className="flex items-center gap-3">
+                <BusinessSwitcher />
                 <Notifications />
                 <UserMenu />
             </div>

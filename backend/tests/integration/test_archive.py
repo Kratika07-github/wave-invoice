@@ -68,12 +68,56 @@ def test_paid_invoice_still_cannot_be_deleted(api):
     assert _archived(api) == []
 
 
-def test_sent_invoice_archived_and_restored_keeps_status(api):
+def test_sent_invoice_is_voided_not_deleted_and_kept(api):
     i = api.invoice(api.customer())["id"]
     api.post(f"/invoices/{i}/status", json={"status": "sent"})
-    api.delete(f"/invoices/{i}")
-    assert _archived(api)[0]["status"] == "sent"
-    assert api.post(f"/invoices/{i}/restore").json()["status"] == "sent"
+    r = api.delete(f"/invoices/{i}")
+    assert r.status_code == 400 and "voided instead" in r.json()["detail"]
+    r = api.post(f"/invoices/{i}/void", json={"reason": "duplicate", "note": "  Sent twice  "})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["status"] == "void" and v["void_reason_label"] == "Duplicate invoice" and v["void_note"] == "Sent twice"
+    assert v["voided_by"] and v["voided_at"]
+    [a] = _archived(api)
+    assert a["status"] == "void" and a["void_reason"] == "duplicate" and a["void_note"] == "Sent twice"
+    # kept for the records: no restore, no permanent delete
+    r = api.post(f"/invoices/{i}/restore")
+    assert r.status_code == 400 and "Duplicate" in r.json()["detail"]
+    assert api.delete(f"/invoices/{i}/permanent").status_code == 400
+    # still viewable, its PDF says VOID, and it can be duplicated (new number)
+    assert api.get(f"/invoices/{i}").json()["status"] == "void"
+    pdf = api.get(f"/invoices/{i}/pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    dup = api.post(f"/invoices/{i}/duplicate").json()
+    assert dup["status"] == "draft" and dup["invoice_number"] != v["invoice_number"]
+    # but not edited, emailed, paid or voided again
+    assert api.patch(f"/invoices/{i}", json={"notes": "x"}).status_code == 404
+    assert api.post(f"/invoices/{i}/payments", json={"amount": "1", "method": "upi"}).status_code == 404
+    assert api.post(f"/invoices/{i}/void", json={"reason": "duplicate"}).status_code == 404
+    assert api.get("/invoices").json()[0]["id"] == dup["id"]  # not in the invoice list
+
+
+def test_void_rules(api):
+    c = api.customer()
+    d = api.invoice(c)["id"]
+    r = api.post(f"/invoices/{d}/void", json={"reason": "duplicate"})
+    assert r.status_code == 400 and "delete it instead" in r.json()["detail"]  # a draft is deleted
+    s = api.invoice(c)["id"]
+    api.post(f"/invoices/{s}/status", json={"status": "sent"})
+    assert api.post(f"/invoices/{s}/void", json={"reason": "bogus"}).status_code == 422
+    r = api.post(f"/invoices/{s}/void", json={"reason": "other"})
+    assert r.status_code == 400 and "note" in r.json()["detail"]  # "Other" needs a note
+    api.post(f"/invoices/{s}/payments", json={"amount": "10", "method": "upi"})
+    r = api.post(f"/invoices/{s}/void", json={"reason": "wrong_details"})
+    assert r.status_code == 400 and "payments recorded" in r.json()["detail"]
+    # cancelling by status is gone
+    v = api.invoice(c)["id"]
+    api.post(f"/invoices/{v}/status", json={"status": "sent"})
+    assert api.post(f"/invoices/{v}/status", json={"status": "cancelled"}).status_code == 400
+    assert api.post(f"/invoices/{v}/status", json={"status": "void"}).status_code == 400
+    assert api.post(f"/invoices/{v}/void", json={"reason": "other", "note": "client asked"}).status_code == 200
+    # the number is never given again, even as the highest one
+    assert api.get("/invoices/next-number").json()["invoice_number"] != api.get(f"/invoices/{v}").json()["invoice_number"]
 
 
 def test_archived_timesheet_invoice_can_be_billed_again_and_restore_is_refused(api):
@@ -124,3 +168,13 @@ def test_restored_invoice_is_marked_and_listed_normally(api):
     row = db.query(Invoice).filter(Invoice.id == uuid.UUID(inv["id"])).execution_options(include_archived=True).one()
     assert row.restored_at is None and row.deleted_at is not None
     db.close()
+
+
+def test_customer_with_a_void_invoice_is_kept(api):
+    c = api.customer("Kept Co")
+    i = api.invoice(c)["id"]
+    api.post(f"/invoices/{i}/status", json={"status": "sent"})
+    api.post(f"/invoices/{i}/void", json={"reason": "duplicate"})
+    r = api.delete(f"/customers/{c}")
+    assert r.status_code == 400 and "void invoices" in r.json()["detail"]
+    assert api.get(f"/customers/{c}").status_code == 200

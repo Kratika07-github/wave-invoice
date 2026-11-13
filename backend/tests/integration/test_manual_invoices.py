@@ -137,7 +137,7 @@ def test_status_rules(api):
     assert api.post(f"/invoices/{i}/status", json={"status": "paid"}).status_code == 400
     assert api.post(f"/invoices/{i}/status", json={"status": "sent"}).status_code == 200
     assert api.post(f"/invoices/{i}/status", json={"status": "draft"}).status_code == 400
-    assert api.delete(f"/invoices/{i}").status_code == 204  # sent, nothing paid: can go
+    assert api.delete(f"/invoices/{i}").status_code == 400  # sent: voided, not deleted
 
 
 def test_invoice_with_payments_cannot_be_deleted(api):
@@ -146,13 +146,13 @@ def test_invoice_with_payments_cannot_be_deleted(api):
     api.post(f"/invoices/{i}/status", json={"status": "sent"})
     api.post(f"/invoices/{i}/payments", json={"amount": "100", "method": "upi"})
     r = api.delete(f"/invoices/{i}")
-    assert r.status_code == 400 and "Cancel it instead" in r.text
-    # a cancelled one with no payments can be deleted
+    assert r.status_code == 400 and "payments recorded" in r.text
+    # a viewed one with no payments is voided (not deleted)
     j = api.invoice(c)["id"]
     api.post(f"/invoices/{j}/status", json={"status": "sent"})
     api.post(f"/invoices/{j}/status", json={"status": "viewed"})
-    api.post(f"/invoices/{j}/status", json={"status": "cancelled"})
-    assert api.delete(f"/invoices/{j}").status_code == 204
+    assert api.delete(f"/invoices/{j}").status_code == 400
+    assert api.post(f"/invoices/{j}/void", json={"reason": "customer_cancelled"}).status_code == 200
 
 
 def test_payments_drive_status_and_amount_due(api):

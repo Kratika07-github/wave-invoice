@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, EmailStr
 
@@ -29,6 +30,7 @@ class CustomerOut(BaseModel):
     phone: str | None = None
     billing_address: str | None = None
     invoice_columns: dict | None = None
+    archived_at: datetime | None = None
 
     class Config:
         from_attributes = True

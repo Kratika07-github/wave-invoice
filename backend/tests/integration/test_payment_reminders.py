@@ -108,8 +108,8 @@ def test_who_gets_nothing(api, boxes, sent):
     paid = open_invoice(api, T, cid)
     api.post(f"/invoices/{paid['id']}/payments", json={"amount": paid["total"], "method": "upi"})
     draft = api.invoice(cid, issue_date=(T - timedelta(days=30)).isoformat(), due_date=T.isoformat())
-    cancelled = open_invoice(api, T, cid)
-    api.post(f"/invoices/{cancelled['id']}/status", json={"status": "cancelled"})
+    void = open_invoice(api, T, cid)
+    assert api.post(f"/invoices/{void['id']}/void", json={"reason": "duplicate"}).status_code == 200
     switch_on(api, boxes)
     assert run(api)["sent"] == 0 and sent == []
     r = api.get(f"/invoices/{paused['id']}/reminders").json()
@@ -186,3 +186,18 @@ def test_chat_tells_how_reminders_work(api, boxes):
     switch_on(api, boxes)
     r = ask(api, "send reminders")
     assert "Payment reminders are **on**" in r["reply"]["text"] and "me.books@gmail.com" in r["reply"]["text"]
+
+
+def test_archived_customer_gets_no_reminders_until_restored(api, boxes, sent):
+    no_daily(api)
+    inv = open_invoice(api, T)
+    cid = inv["customer_id"]
+    switch_on(api, boxes)
+    assert api.post(f"/customers/{cid}/archive").status_code == 200
+    r = api.get(f"/invoices/{inv['id']}/reminders").json()
+    assert r["customer_archived"] is True and r["next"] is None
+    assert run(api)["sent"] == 0 and sent == []
+    api.post(f"/customers/{cid}/restore")
+    r = api.get(f"/invoices/{inv['id']}/reminders").json()
+    assert r["customer_archived"] is False and r["next"]["label"] == "On the due date"
+    assert run(api)["sent"] == 1

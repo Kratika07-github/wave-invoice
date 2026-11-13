@@ -27,7 +27,7 @@ def test_unknown_but_sure_is_a_new_customer_with_details():
     r = classify(v("Rimini Street Inc.", "Wellaar LLC", "ap@riministreet.com", "1700 S Pavilion Center Dr"), HI, "po", [PCB, KF], OWN)
     assert r["state"] == "new_customer"
     assert r["new_customer"] == {"company": "Rimini Street Inc.", "name": "Accounts Payable",
-                                 "email": "ap@riministreet.com", "billing_address": "1700 S Pavilion Center Dr"}
+                                 "email": "ap@riministreet.com", "phone": None, "billing_address": "1700 S Pavilion Center Dr"}
 
 
 def test_unsure_name_waits():
@@ -82,3 +82,18 @@ def test_own_name_check_is_exact_too():
     assert r["state"] == "new_customer"
     r = classify(v("Wellaar, Inc.", "PCB Apps, LLC"), HI, "msa", [PCB], OWN)
     assert r["state"] == "needs_input" and r["new_customer"] is None
+
+
+def test_archived_customer_is_matched_but_never_filed_or_duplicated():
+    gone = CustomerKey(id="c9", label="Rimini Street Inc.", names=["Rimini Street Inc."], domain="riministreet.com", archived=True)
+    r = classify(v("Rimini Street Inc.", "Wellaar LLC"), HI, "po", [PCB, gone], OWN)
+    assert r["state"] == "archived" and r["suggestions"] == ["c9"] and r["new_customer"] is None
+    assert r["archived"] == {"id": "c9", "name": "Rimini Street Inc."} and "_name" not in r and "swapped" not in r
+    r = classify(v("RS Holdings", email="ap@riministreet.com"), HI, "po", [PCB, gone], OWN)
+    assert r["state"] == "archived"
+    # a live customer with the same name wins
+    live = CustomerKey(id="c8", label="Rimini Street Inc.", names=["Rimini Street Inc."])
+    assert classify(v("Rimini Street Inc."), HI, "po", [live, gone], OWN)["suggestions"] == ["c8"]
+    # no archived customers: unchanged
+    r = classify(v("PCB Apps LLC", "Wellaar LLC"), HI, "msa", [PCB, KF], OWN)
+    assert r["state"] == "assigned" and "_name" not in r

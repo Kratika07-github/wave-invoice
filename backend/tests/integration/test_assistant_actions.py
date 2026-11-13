@@ -280,32 +280,16 @@ def test_mark_draft_as_sent(api):
     assert "isn't a draft" in r["reply"]["text"]
 
 
-def test_cancel_invoice(api):
+def test_cancel_or_void_from_chat_shows_how(api):
     w = world(api)
     no = w["plain_invoice"]["invoice_number"]
-    r = ask(api, f"mark {no} as cancelled")
-    assert r["intent"] == "action_cancel_invoice"
-    t = r["reply"]["text"]
-    assert "can't be undone" in t and "1,000.00 already recorded stays recorded" in t
-    b = confirm_button(r["reply"])
-    assert b["style"] == "danger" and cancel_button(r["reply"])["label"] == "Keep It"
-    # "Keep It" changes nothing
-    r2 = ask(api, button=cancel_button(r["reply"])["ask"])
-    assert "Nothing was changed" in r2["reply"]["text"] and api.get(f"/invoices/{w['plain_invoice']['id']}").json()["status"] != "cancelled"
-    r = ask(api, f"{no} cancel kar do")
-    ask(api, button=confirm_button(r["reply"])["ask"])
-    assert api.get(f"/invoices/{w['plain_invoice']['id']}").json()["status"] == "cancelled"
-    r = ask(api, f"cancel {no}")
-    assert "can't be cancelled" in r["reply"]["text"]
-    # the user's own wording: the only sent invoice
-    inv = to_approve(api)[0]
-    ask(api, button=confirm_button(ask(api, f"approve {inv['invoice_number']}")["reply"])["ask"])
-    r = ask(api, "mark the status of invoice that is sent as cancelled")
-    assert r["intent"] == "action_cancel_invoice" and inv["invoice_number"] in r["reply"]["text"]
-    # AI invoices waiting: reject instead
-    other = to_approve(api)[0]["invoice_number"]
-    r = ask(api, f"cancel {other}")
-    assert "Reject it instead" in r["reply"]["text"]
+    # voiding needs a reason: chat explains how to do it in the app, nothing changes
+    for q in (f"mark {no} as cancelled", f"{no} cancel kar do", f"void {no}", "mark the status of invoice that is sent as cancelled"):
+        r = ask(api, q)
+        t = r["reply"]["text"]
+        assert "Void Invoice" in t and "reason" in t, (q, t)
+        assert not any(b.get("ask", {}).get("intent") == "action_confirm" for b in r["reply"]["buttons"]), q
+    assert api.get(f"/invoices/{w['plain_invoice']['id']}").json()["status"] != "void"
 
 
 def test_move_to_archive_and_undo(api):
@@ -319,9 +303,9 @@ def test_move_to_archive_and_undo(api):
     r3 = ask(api, button=undo["ask"])
     ask(api, button=confirm_button(r3["reply"])["ask"])
     assert api.get(f"/invoices/{d['id']}").status_code == 200
-    # with a payment recorded: cancel instead (same rule as the app)
+    # a sent invoice isn't deleted: it's voided in the app (same rule as the app)
     r = ask(api, f"{w['plain_invoice']['invoice_number']} archive kar do")
-    assert "payments recorded" in r["reply"]["text"]
+    assert "voided" in r["reply"]["text"] and "Void Invoice" in r["reply"]["text"]
     assert not any(b.get("ask", {}).get("intent") == "action_confirm" for b in r["reply"]["buttons"])
 
 
@@ -400,8 +384,25 @@ def test_delete_by_customer_name(api):
     r = ask(api, "yes delete it")
     assert r["intent"] == "action_archive"
     r = ask(api, "cancel the plain co invoice")
-    assert r["intent"] == "action_cancel_invoice"
+    assert "Void Invoice" in r["reply"]["text"]
     # "cancel it" while a preview waits = don't do it
     r = ask(api, f"approve {to_approve(api)[0]['invoice_number']}")
     r2 = ask(api, "cancel it", state=r["state"])
     assert r2["intent"] == "action_cancel" and "Nothing was changed" in r2["reply"]["text"]
+
+
+def test_void_invoices_in_chat(api):
+    w = world(api)
+    c = api.customer("Void Test Co")
+    s = api.invoice(c)
+    api.post(f"/invoices/{s['id']}/status", json={"status": "sent"})
+    assert api.post(f"/invoices/{s['id']}/void", json={"reason": "duplicate"}).status_code == 200
+    r = ask(api, "void invoices dikhao")
+    assert r["intent"] == "invoice_list" and s["invoice_number"] in str(r["reply"]), r["reply"]["text"]
+    r = ask(api, "cancelled invoices")
+    assert s["invoice_number"] in str(r["reply"])
+    # a void invoice can't take a payment, can't be deleted from chat
+    r = ask(api, f"{s['invoice_number']} ka payment aa gaya")
+    assert not any(b.get("ask", {}).get("intent") == "action_confirm" for b in r["reply"]["buttons"])
+    r = ask(api, f"delete {w['plain_invoice']['invoice_number']}")  # sent: voided in the app, not deleted
+    assert "Void Invoice" in r["reply"]["text"]

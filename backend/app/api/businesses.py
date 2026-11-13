@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_business, get_current_user
@@ -23,7 +24,17 @@ def create_business(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Business:
-    business = Business(**payload.model_dump())
+    # Several businesses on one login: two with the same name would be easy to mix up.
+    name = payload.name.strip()
+    same = (
+        db.query(Business.id)
+        .join(BusinessMember, BusinessMember.business_id == Business.id)
+        .filter(BusinessMember.user_id == current_user.id, func.lower(Business.name) == name.lower())
+        .first()
+    )
+    if same:
+        raise HTTPException(status_code=409, detail=f"You already have a business called {name}.")
+    business = Business(**{**payload.model_dump(), "name": name})
     db.add(business)
     db.flush()  # get business.id before commit
 
@@ -42,6 +53,7 @@ def list_my_businesses(
         db.query(Business)
         .join(BusinessMember, BusinessMember.business_id == Business.id)
         .filter(BusinessMember.user_id == current_user.id)
+        .order_by(Business.created_at, Business.id)  # the first one made stays first
         .all()
     )
 

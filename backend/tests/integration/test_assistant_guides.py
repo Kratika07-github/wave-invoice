@@ -45,6 +45,8 @@ HOW = [
     # existing guides still win for their own questions
     ("how to record payment", "record-payment"), ("payment kaise add kare", "record-payment"),
     ("how do I delete an invoice", "archive"), ("restore kaise kare", "archive"),
+    ("sent invoice delete kaise kare", "cancel-invoice"), ("void kaise kare", "cancel-invoice"),
+    ("galat invoice bhej di wapas kaise lu", "cancel-invoice"), ("what does void mean", "cancel-invoice"),
     ("how to create invoice", "create-invoice"), ("app password kya hai", "app-password"),
 ]
 
@@ -64,7 +66,7 @@ def test_new_guides_read_well(api):
     t = ask(api, "how do I delete a customer")["reply"]["text"]
     assert "Delete Customer" in t and "can't be deleted" in t
     t = ask(api, "how do I cancel an invoice")["reply"]["text"]
-    assert "can't be undone" in t and "Mark As cancelled" in t
+    assert "can't be undone" in t and "Void Invoice" in t and "Duplicate" in t
     t = ask(api, "how do I delete a payment")["reply"]["text"]
     assert "no button to remove a recorded payment" in t
 
@@ -128,7 +130,8 @@ def test_guides_dont_hijack_questions_or_actions(api):
     assert r["intent"] == "invoice_list"
     # actions chat does still run as actions
     no = w["plain_invoice"]["invoice_number"]
-    assert ask(api, f"cancel {no}")["intent"] == "action_cancel_invoice"
+    r = ask(api, f"cancel {no}")  # voiding needs a reason: chat shows how, in the app
+    assert "Void Invoice" in r["reply"]["text"] and r["state"].get("help_topic") == "cancel-invoice"
     assert ask(api, f"delete {no}")["intent"] == "action_archive"
     assert ask(api, "delete invoice of softcom systems")["intent"] == "action_archive"
     r = ask(api, "softcom ka email galat hai kaise theek karu")

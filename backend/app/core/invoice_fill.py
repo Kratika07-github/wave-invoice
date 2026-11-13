@@ -39,6 +39,10 @@ class SourceDoc:
     uploaded_at: datetime
     values: dict
     confidence: dict
+    # Paths the user checked ("Looks right") or typed in Billing details.
+    confirmed: frozenset = frozenset()
+    # Overtime rows folded into their person: new path -> the stored path(s).
+    origin: dict = field(default_factory=dict)
 
     @property
     def rank(self) -> tuple:
@@ -52,6 +56,40 @@ class Fact:
     path: str
     confident: bool
 
+    @property
+    def refs(self) -> list[list[str]]:
+        """Where this value is written: [[document id, stored path], ...]."""
+        return [[self.doc.id, p] for p in self.doc.origin.get(self.path, [self.path])]
+
+    @property
+    def settled(self) -> bool:
+        """The user checked or typed this value, so other documents saying
+        something else no longer ask for a look."""
+        return any(p in self.doc.confirmed for _, p in self.refs)
+
+
+def _refs(facts) -> list[list[str]]:
+    out: list[list[str]] = []
+    for f in facts:
+        if f is not None:
+            out.extend(r for r in f.refs if r not in out)
+    return out
+
+
+def _others(facts: list[Fact], best: Fact) -> str | None:
+    """What the other documents say, when they disagree: 'SOW says 80.00'."""
+    seen: list[str] = []
+    for f in facts:
+        if f is best or _same(f.value, best.value):
+            continue
+        t = f"{DOC_LABEL.get(f.doc.doc_type, 'another document')} says {f.value}"
+        if t not in seen:
+            seen.append(t)
+    return "; ".join(seen[:2]) or None
+
+
+DOC_LABEL = {"timesheet": "Timesheet", "po": "PO", "sow": "SOW", "rate_card": "Rate card", "msa": "MSA", "other": "Document"}
+
 
 @dataclass
 class Line:
@@ -63,6 +101,9 @@ class Line:
     consultant: str | None = None
     unit: str | None = None  # hour / day / week / month / fixed
     kind: str | None = None  # "person" (a consultant) or "service"
+    # name / quantity / unit_price / po -> [[document id, path], ...]
+    sources: dict = field(default_factory=dict)
+    notes: dict = field(default_factory=dict)  # field -> "SOW says 80.00"
 
 
 @dataclass
@@ -78,12 +119,18 @@ class Proposal:
     period_start: date | None = None  # this invoice's own billing period
     period_end: date | None = None
     combined: bool = False  # one invoice for all the customer's consultants (not per consultant / PO)
+    sources: dict = field(default_factory=dict)  # "reference" / "currency" / "terms" / "customer" -> refs
+    notes: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
         review = set(self.review)
         lines = []
+        sources = {k: v for k, v in self.sources.items() if v}
+        notes = dict(self.notes)
         for i, ln in enumerate(self.lines):
             review |= {f"lines.{i}.{k}" for k in ln.review}
+            sources.update({f"lines.{i}.{k}": v for k, v in ln.sources.items() if v and k != "po"})
+            notes.update({f"lines.{i}.{k}": v for k, v in ln.notes.items() if v})
             lines.append({"name": ln.name, "description": ln.description, "quantity": ln.quantity,
                           "unit_price": ln.unit_price, "unit": ln.unit, "kind": ln.kind})
         return {
@@ -100,6 +147,8 @@ class Proposal:
             "period_start": self.period_start.isoformat() if self.period_start else None,
             "period_end": self.period_end.isoformat() if self.period_end else None,
             "combined": self.combined,
+            "sources": sources,
+            "source_notes": notes,
         }
 
 
@@ -131,14 +180,20 @@ def _same(a, b) -> bool:
         return a == b
 
 
+def all_facts(docs: list[SourceDoc], path: str) -> list[Fact]:
+    """Every document's value for a top-level path, most specific first."""
+    facts = [Fact(v, d, path, _confident(d, path)) for d in docs if (v := _get(d.values, path)) is not None]
+    facts.sort(key=lambda f: f.doc.rank, reverse=True)
+    return facts
+
+
 def pick(docs: list[SourceDoc], path: str) -> tuple[Fact | None, bool]:
     """Best fact for a top-level path, and whether documents disagree."""
-    facts = [Fact(v, d, path, _confident(d, path)) for d in docs if (v := _get(d.values, path)) is not None]
+    facts = all_facts(docs, path)
     if not facts:
         return None, False
-    facts.sort(key=lambda f: f.doc.rank, reverse=True)
     best = facts[0]
-    conflict = any(not _same(f.value, best.value) for f in facts[1:])
+    conflict = any(not _same(f.value, best.value) for f in facts[1:]) and not best.settled
     return best, conflict
 
 
@@ -294,6 +349,7 @@ def _fold_overtime_rows(doc: SourceDoc) -> SourceDoc:
     hours become their overtime hours. Row positions stay the same (folded
     rows are emptied), so the confidence paths keep pointing at the right rows."""
     values, conf = doc.values, doc.confidence
+    origin = dict(doc.origin)
     changed = False
     for section, amount_key, target_key in (("resources", "rate", "overtime_rate"), ("timesheets", "regular_hours", "overtime_hours")):
         rows = values.get(section)
@@ -312,12 +368,15 @@ def _fold_overtime_rows(doc: SourceDoc) -> SourceDoc:
                           and not _ot_base(o.get("name")) and names_match(str(o["name"]), base)), None)
             if owner is not None:
                 o = rows[owner]
+                dest = f"{section}.{owner}.{target_key}"
                 if amount is not None and section == "timesheets" and o.get(target_key):
                     o[target_key] = Decimal(str(o[target_key])) + Decimal(str(amount))  # both: add up
-                    conf[f"{section}.{owner}.{target_key}"] = min(conf.get(src, 0), conf.get(f"{section}.{owner}.{target_key}", 0))
+                    conf[dest] = min(conf.get(src, 0), conf.get(dest, 0))
+                    origin[dest] = [*origin.get(dest, [dest]), src]
                 elif amount is not None and o.get(target_key) is None:
                     o[target_key] = amount
-                    conf[f"{section}.{owner}.{target_key}"] = conf.get(src, 0)
+                    conf[dest] = conf.get(src, 0)
+                    origin[dest] = [src]
                 rows[i] = {}  # folded into its owner
             else:
                 # The person's main row is in another document: keep this row
@@ -325,11 +384,14 @@ def _fold_overtime_rows(doc: SourceDoc) -> SourceDoc:
                 keep = {k: v for k, v in r.items() if k not in (amount_key, target_key, "rate_unit")}
                 rows[i] = {**keep, "name": base, target_key: amount}
                 conf[f"{section}.{i}.{target_key}"] = conf.get(src, 0)
+                if src != f"{section}.{i}.{target_key}":
+                    origin[f"{section}.{i}.{target_key}"] = [src]
                 conf.pop(f"{section}.{i}.{amount_key}", None)
         values[section] = rows
     if not changed:
         return doc
-    return SourceDoc(id=doc.id, doc_type=doc.doc_type, uploaded_at=doc.uploaded_at, values=values, confidence=conf)
+    return SourceDoc(id=doc.id, doc_type=doc.doc_type, uploaded_at=doc.uploaded_at, values=values, confidence=conf,
+                     confirmed=doc.confirmed, origin=origin)
 
 
 # ---------------------------------------------------------------- consultants
@@ -341,18 +403,22 @@ class Consultant:
     resources: list[tuple[SourceDoc, int]] = field(default_factory=list)  # (doc, index into resources)
     timesheets: list[tuple[SourceDoc, int]] = field(default_factory=list)
 
-    def best_resource_fact(self, key: str) -> tuple[Fact | None, bool]:
+    def resource_facts(self, key: str) -> list[Fact]:
         facts = []
         for doc, i in self.resources:
             v = _get(doc.values, f"resources.{i}.{key}")
             if v is not None:
                 path = f"resources.{i}.{key}"
                 facts.append(Fact(v, doc, path, _confident(doc, path)))
+        facts.sort(key=lambda f: f.doc.rank, reverse=True)
+        return facts
+
+    def best_resource_fact(self, key: str) -> tuple[Fact | None, bool]:
+        facts = self.resource_facts(key)
         if not facts:
             return None, False
-        facts.sort(key=lambda f: f.doc.rank, reverse=True)
         best = facts[0]
-        return best, any(not _same(f.value, best.value) for f in facts[1:])
+        return best, any(not _same(f.value, best.value) for f in facts[1:]) and not best.settled
 
 
 def gather_consultants(docs: list[SourceDoc]) -> list[Consultant]:
@@ -575,11 +641,18 @@ def build_proposals(docs: list[SourceDoc], customer_name: str, today: date | Non
         # (not just "nothing said"); AI billing then adds later timesheets to it.
         p = Proposal(label=label, client_labels=client_labels or None, period_start=g_start, period_end=g_end,
                      combined=key == "all" and split == "none")
+        p.sources = {"customer": _refs([bill_to]), "currency": _refs([currency]), "terms": _refs([terms])}
+        p.notes = {"currency": _others(all_facts(docs, "currency"), currency) if currency_conflict else None,
+                   "terms": _others(all_facts(docs, "payment_terms_days"), terms) if terms_conflict else None}
         # Reference: the group's PO, else the documents' PO.
         group_pos = {x for _, _, x in items if x}
         if len(group_pos) == 1:
             p.reference = group_pos.pop()
+            p.sources["reference"] = _refs_list(ln.sources.get("po") for _, lines, x in items if x == p.reference for ln in lines[:1])
         elif po is not None:
+            p.sources["reference"] = _refs([po])
+            if po_conflict:
+                p.notes["reference"] = _others(all_facts(docs, "po_number"), po)
             p.reference = str(po.value)
             if not po.confident or po_conflict:
                 p.review.add("reference")
@@ -624,6 +697,13 @@ def build_proposals(docs: list[SourceDoc], customer_name: str, today: date | Non
         "period_end": period_end.isoformat(),
         "notes": notes,
     }
+
+
+def _refs_list(groups) -> list[list[str]]:
+    out: list[list[str]] = []
+    for g in groups:
+        out.extend(r for r in (g or []) if r not in out)
+    return out
 
 
 def _lines_for(c: Consultant, ts: dict | None, ts_parts: list[tuple[SourceDoc, int]],
@@ -702,6 +782,21 @@ def _lines_for(c: Consultant, ts: dict | None, ts_parts: list[tuple[SourceDoc, i
         desc_parts.append(period_text + (f" ({basis}{rate_text})" if basis else ""))
     description = " · ".join(desc_parts)
     lines = [Line(name=c.name, description=description, quantity=qty, unit_price=price, review=review, consultant=c.name, unit=unit, kind=kind)]
+    name_facts = c.resource_facts("name")
+    ts_key = {"hour": "regular_hours", "day": "days_worked", "week": "days_worked"}.get(unit or "", "regular_hours")
+    if unit == "month" and not (days is not None and leave):
+        qty_refs = _refs([unit_fact])
+    else:
+        qty_refs = [[d.id, p] for d, i in ts_parts for p in d.origin.get(f"timesheets.{i}.{ts_key}", [f"timesheets.{i}.{ts_key}"])
+                    if _get(d.values, f"timesheets.{i}.{ts_key}") is not None] if qty is not None else []
+    lines[0].sources = {
+        "name": _refs(name_facts[:1]) or [[d.id, f"timesheets.{i}.name"] for d, i in ts_parts[:1]],
+        "quantity": qty_refs,
+        "unit_price": _refs([rate]),
+        "po": _refs([po]),
+    }
+    if rate_conflict and rate is not None:
+        lines[0].notes["unit_price"] = _others(c.resource_facts("rate"), rate)
 
     ot_hours = ts.get("overtime_hours") if ts else None
     if ot_hours:
@@ -711,7 +806,10 @@ def _lines_for(c: Consultant, ts: dict | None, ts_parts: list[tuple[SourceDoc, i
             ot_review.add("unit_price")  # no OT rate stated: billed at the normal rate
         if not ts_ok("overtime_hours"):
             ot_review.add("quantity")
+        ot_refs = [[d.id, p] for d, i in ts_parts for p in d.origin.get(f"timesheets.{i}.overtime_hours", [f"timesheets.{i}.overtime_hours"])
+                   if _get(d.values, f"timesheets.{i}.overtime_hours") is not None]
         lines.append(Line(
+            sources={"name": lines[0].sources["name"], "quantity": ot_refs, "unit_price": _refs([ot_rate or rate])},
             name=f"{c.name} — overtime",
             description=f"Overtime · {period_text} ({_qty(ot_hours)} hrs)" if period_text else "Overtime",
             quantity=_qty(ot_hours),

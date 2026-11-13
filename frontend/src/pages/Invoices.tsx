@@ -13,6 +13,7 @@ import { PaymentRemindersButton, PaymentRemindersDialog } from "@/components/inv
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "@/components/StatusBadge"
 import { ConfirmDialog, ConfirmNote, InvoiceSummaryCard } from "@/components/ConfirmDialog"
+import { VoidInvoiceDialog, canVoid } from "@/components/invoices/VoidInvoiceDialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -41,7 +42,7 @@ type Invoice = {
     fill_source?: FillSnapshot | null
     po_number?: string | null
     restored_at?: string | null
-    line_items?: { name?: string | null }[]
+    line_items?: { name?: string | null; taxes?: { name?: string; abbreviation?: string }[] }[]
 }
 
 type Customer = { id: string; name: string; company?: string | null }
@@ -66,7 +67,7 @@ const STATUS_OPTIONS = [
     { value: "partially_paid", label: "Partially Paid" },
     { value: "overdue", label: "Overdue" },
     { value: "paid", label: "Paid" },
-    { value: "cancelled", label: "Cancelled" },
+    { value: "void", label: "Void" },
 ]
 
 function todayISO(): string {
@@ -148,15 +149,49 @@ export default function Invoices() {
         }
     }
 
-    const [selTab, setTab] = useState<Tab>("unpaid")
-    const [customerId, setCustomerId] = useState("all")
-    const [status, setStatus] = useState("all")
-    const [from, setFrom] = useState("")
-    const [to, setTo] = useState("")
-    const [search, setSearch] = useState("")
+    // Links from the search box: ?tab=ai, ?tab=archive&q=INV-0005, ?status=overdue&customer=<id>
+    const TABS: Tab[] = ["unpaid", "draft", "all", "ai", "restored", "archive"]
+    const tabOf = (t: string | null): Tab | null => (t && (TABS as string[]).includes(t) ? (t as Tab) : null)
+    const statusOf = (v: string | null) => (v && STATUS_OPTIONS.some((o) => o.value === v) ? v : null)
+    const [selTab, setTab] = useState<Tab>(() => tabOf(params.get("tab")) ?? "unpaid")
+    const [customerId, setCustomerId] = useState(() => params.get("customer") || "all")
+    const [status, setStatus] = useState(() => statusOf(params.get("status")) ?? "all")
+    const dateOf = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+    const [from, setFrom] = useState(() => dateOf(params.get("from")) ?? "")
+    const [to, setTo] = useState(() => dateOf(params.get("to")) ?? "")
+    const [search, setSearch] = useState(() => params.get("q") ?? "")
+    // ?currency=USD / ?tax=GST: from the search box ("usd invoices", "gst wale invoices"), shown as chips
+    const [currency, setCurrency] = useState(() => (params.get("currency") ?? "").toUpperCase())
+    const [taxName, setTaxName] = useState(() => params.get("tax") ?? "")
+    // a search-box link while already on this page: follow it
+    const linkKey = params.toString()
+    useEffect(() => {
+        const t = tabOf(params.get("tab"))
+        if (t) {
+            setTab(t)
+            setPickedFor(null)
+        }
+        const q = params.get("q")
+        if (q !== null) setSearch(q)
+        const st = statusOf(params.get("status"))
+        if (st) setStatus(st)
+        const c = params.get("customer")
+        if (c) setCustomerId(c)
+        const cur = params.get("currency")
+        if (cur) setCurrency(cur.toUpperCase())
+        const tx = params.get("tax")
+        if (tx) setTaxName(tx)
+        const f = dateOf(params.get("from"))
+        const t2 = dateOf(params.get("to"))
+        if (f || t2) {
+            setFrom(f ?? "")
+            setTo(t2 ?? "")
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkKey])
     // A tab you click yourself stays open until a filter box changes; then the
     // page goes back to opening the tab that has matches.
-    const filterKey = JSON.stringify([customerId, status, from, to, search])
+    const filterKey = JSON.stringify([customerId, status, from, to, search, currency, taxName])
     const [pickedFor, setPickedFor] = useState<string | null>(null)
     const tabPicked = pickedFor === filterKey
     const pickTab = (t: Tab) => {
@@ -164,6 +199,7 @@ export default function Invoices() {
         setPickedFor(filterKey)
     }
     const [toArchive, setToArchive] = useState<Invoice | null>(null)
+    const [toVoid, setToVoid] = useState<Invoice | null>(null)
 
     const invoicesQuery = useQuery({
         queryKey: ["invoices", business?.id],
@@ -203,7 +239,7 @@ export default function Invoices() {
         return (id: string) => map.get(id) ?? "—"
     }, [customersQuery.data])
 
-    const activeFilters = [customerId !== "all", status !== "all", !!from || !!to, !!search.trim()].filter(Boolean).length
+    const activeFilters = [customerId !== "all", status !== "all", !!from || !!to, !!search.trim(), !!currency, !!taxName].filter(Boolean).length
 
     // Filters apply as soon as a box changes. The search box matches the
     // invoice number, customer, PO number, consultant (line) names and amount.
@@ -216,9 +252,16 @@ export default function Invoices() {
             if (lo && inv.issue_date < lo) return false
             if (hi && inv.issue_date > hi) return false
             if (q && !matchesSearch(inv, q, customerName(inv.customer_id))) return false
+            if (currency && (inv.currency ?? "").toUpperCase() !== currency) return false
+            if (taxName) {
+                const t = taxName.toLowerCase()
+                const has = (inv.line_items ?? []).some((l) =>
+                    (l.taxes ?? []).some((x) => (x.abbreviation ?? "").toLowerCase() === t || (x.name ?? "").toLowerCase().includes(t)))
+                if (!has) return false
+            }
             return true
         })
-    }, [invoicesQuery.data, customerId, status, from, to, search, today, customerName])
+    }, [invoicesQuery.data, customerId, status, from, to, search, today, customerName, currency, taxName])
 
     // AI-made invoices waiting for approval are drafts: they show in Draft and
     // All invoices (marked "To Approve"), and on their own under the AI line.
@@ -297,7 +340,7 @@ export default function Invoices() {
             if (error) throw new Error("Failed to delete invoice")
         },
         onSuccess: refresh,
-        onError: () => alert("Couldn't delete this invoice. An invoice with payments recorded can't be deleted: cancel it instead."),
+        onError: () => alert("Couldn't delete this invoice. Only drafts can be deleted: a sent invoice is voided instead."),
     })
 
     async function downloadPdf(inv: Invoice) {
@@ -314,6 +357,8 @@ export default function Invoices() {
         setFrom("")
         setTo("")
         setSearch("")
+        setCurrency("")
+        setTaxName("")
     }
 
     if (!business) return null
@@ -350,6 +395,16 @@ export default function Invoices() {
                     {activeFilters}
                 </span>
                 active filters
+                {currency && (
+                    <button type="button" onClick={() => setCurrency("")} className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800">
+                        Currency: {currency} ✕
+                    </button>
+                )}
+                {taxName && (
+                    <button type="button" onClick={() => setTaxName("")} className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800">
+                        Tax: {taxName} ✕
+                    </button>
+                )}
                 {activeFilters > 0 && (
                     <button type="button" onClick={clearFilters} className="ml-2 font-medium text-blue-700 hover:underline">
                         Clear Filters
@@ -368,8 +423,9 @@ export default function Invoices() {
                     onChange={(v) => {
                         setStatus(v)
                         // Open the tab that holds this status: Draft -> Draft, Sent/Overdue/... -> Unpaid,
-                        // Paid/Cancelled -> All Invoices. (Archive keeps its own list.)
-                        if (v !== "all" && tab !== "archive") setTab(v === "draft" ? "draft" : OPEN_STATUSES.includes(v) ? "unpaid" : "all")
+                        // Paid -> All Invoices, Void -> Archive (void invoices are kept there).
+                        if (v === "void") setTab("archive")
+                        else if (v !== "all" && tab !== "archive") setTab(v === "draft" ? "draft" : OPEN_STATUSES.includes(v) ? "unpaid" : "all")
                     }}
                     allLabel="All Statuses"
                     options={STATUS_OPTIONS}
@@ -545,6 +601,7 @@ export default function Invoices() {
                                                 onPdf={() => downloadPdf(inv)}
                                                 onDuplicate={() => duplicate.mutate(inv.id)}
                                                 onDelete={() => setTimeout(() => setToArchive(inv), 0)}
+                                                onVoid={() => setTimeout(() => setToVoid(inv), 0)}
                                             />
                                         </td>
                                     </tr>
@@ -576,6 +633,21 @@ export default function Invoices() {
                     It won't count in totals or reminders. Restore it anytime from <b>Archive</b>.
                 </ConfirmNote>
             </ConfirmDialog>
+
+            <VoidInvoiceDialog
+                base={`/api/businesses/${business.id}`}
+                target={
+                    toVoid && {
+                        id: toVoid.id,
+                        invoice_number: toVoid.invoice_number,
+                        customer: customerName(toVoid.customer_id),
+                        amount: formatCurrency(toVoid.total, toVoid.currency ?? "INR"),
+                        sub: `${statusText(displayStatus(toVoid, today))} · ${formatDate(toVoid.issue_date)}`,
+                    }
+                }
+                onOpenChange={(o) => !o && setToVoid(null)}
+                onVoided={refresh}
+            />
         </div>
     )
 }
@@ -776,6 +848,7 @@ function RowActions({
     onPdf,
     onDuplicate,
     onDelete,
+    onVoid,
 }: {
     invoice: Invoice
     onView: () => void
@@ -783,11 +856,13 @@ function RowActions({
     onPdf: () => void
     onDuplicate: () => void
     onDelete: () => void
+    onVoid: () => void
 }) {
     const unpaid = isUnpaid(invoice)
     const isDraft = invoice.status === "draft"
-    // Sent / cancelled invoices can be deleted too while no payment is recorded.
-    const canDelete = isDraft || (Number(invoice.amount_paid || 0) === 0 && !["paid", "partially_paid"].includes(invoice.status))
+    // Only a draft is deleted; a sent invoice with nothing paid is voided (kept for the records).
+    const canDelete = isDraft
+    const voidable = canVoid(invoice)
     const primary = unpaid
         ? { label: "Record A Payment", run: onRecordPayment }
         : { label: isDraft ? "Review" : "View", run: onView }
@@ -813,6 +888,14 @@ function RowActions({
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={onDelete} className="text-red-600 focus:text-red-700">
                                 Delete
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                    {voidable && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={onVoid} className="text-red-600 focus:text-red-700">
+                                Void Invoice
                             </DropdownMenuItem>
                         </>
                     )}

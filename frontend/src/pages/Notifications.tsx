@@ -9,11 +9,58 @@ import {
     useOpenNotification,
 } from "@/components/notifications"
 import { cn } from "@/lib/utils"
+import { useSearchParams } from "react-router-dom"
+import { AllActivity } from "@/components/AllActivity"
 
 const PAGE = 20
 
-/** Every notification, newest first: filter by kind, open one, mark read. */
+/** Notifications | All Activity (?tab=activity). */
 export default function Notifications() {
+    const [params, setParams] = useSearchParams()
+    const tab = params.get("tab") === "activity" ? "activity" : "notifications"
+    const feedQ = useNotificationFeed({ group: "", limit: 1 })
+    const unread = feedQ.data?.unread ?? 0
+    const pick = (t: string) => {
+        const next = new URLSearchParams(params)
+        if (t === "activity") next.set("tab", "activity")
+        else next.delete("tab")
+        setParams(next, { replace: true })
+    }
+    return (
+        <div className="mx-auto max-w-3xl">
+            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Notifications</h1>
+            <div role="tablist" aria-label="Notifications or all activity" className="mt-4 mb-5 flex gap-6 border-b border-slate-200 text-sm">
+                {(
+                    [
+                        ["notifications", "Notifications"],
+                        ["activity", "All Activity"],
+                    ] as const
+                ).map(([k, l]) => (
+                    <button
+                        key={k}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === k}
+                        onClick={() => pick(k)}
+                        className={cn(
+                            "-mb-px flex items-center gap-1.5 border-b-2 pb-2 font-medium",
+                            tab === k ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
+                        )}
+                    >
+                        {l}
+                        {k === "notifications" && unread > 0 && (
+                            <span className="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
+                        )}
+                    </button>
+                ))}
+            </div>
+            {tab === "activity" ? <AllActivity /> : <NotificationList />}
+        </div>
+    )
+}
+
+/** Every notification, newest first: filter by kind, open one, mark read. */
+function NotificationList() {
     const [group, setGroup] = useState("")
     const [shown, setShown] = useState(PAGE)
     useEffect(() => setShown(PAGE), [group])
@@ -25,11 +72,10 @@ export default function Notifications() {
     const total = feedQ.data?.total ?? 0
 
     return (
-        <div className="mx-auto max-w-3xl">
+        <div>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Notifications</h1>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="text-sm text-slate-500">
                         {unread ? `${unread} unread` : "All read"} · Checked for due dates, contracts and missing timesheets once a day.
                     </p>
                 </div>

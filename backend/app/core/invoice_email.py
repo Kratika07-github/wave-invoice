@@ -269,8 +269,8 @@ def _save_to_sent(box: dict, msg: EmailMessage) -> None:
 def check_sendable(invoice: Invoice) -> None:
     if invoice.deleted_at is not None:
         raise EmailError("This invoice is in the Archive. Restore it first.")
-    if invoice.status == InvoiceStatus.CANCELLED:
-        raise EmailError("This invoice is cancelled, so it can't be emailed.")
+    if invoice.status in (InvoiceStatus.CANCELLED, InvoiceStatus.VOID):
+        raise EmailError("This invoice is void, so it can't be emailed.")
     if ((invoice.fill_source or {}).get("ai") or {}).get("awaiting_approval") and invoice.status == InvoiceStatus.DRAFT:
         raise EmailError("This AI invoice is waiting for approval. Approve it first, then email it.")
 

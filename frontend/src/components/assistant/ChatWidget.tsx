@@ -194,6 +194,11 @@ export function ChatWidget() {
     const { user } = useAuth()
     const navigate = useNavigate()
     const [open, setOpen] = useState(false)
+    useEffect(() => {
+        const show = () => setOpen(true) // "chatbot" / "assistant" in the search box
+        window.addEventListener("open-assistant", show)
+        return () => window.removeEventListener("open-assistant", show)
+    }, [])
     const [messages, setMessages] = useState<Message[]>([])
     const [state, setState] = useState<Record<string, unknown>>({})
     const location = useLocation()

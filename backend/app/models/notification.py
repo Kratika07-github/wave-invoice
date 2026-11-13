@@ -28,7 +28,8 @@ class NotificationEvent(str, enum.Enum):
     INVOICE_APPROVED = "invoice_approved"
     INVOICE_REJECTED = "invoice_rejected"
     INVOICE_SENT = "invoice_sent"
-    INVOICE_CANCELLED = "invoice_cancelled"
+    INVOICE_CANCELLED = "invoice_cancelled"  # old notifications only
+    INVOICE_VOIDED = "invoice_voided"
     INVOICE_DUE_SOON = "invoice_due_soon"  # daily check: due in 3 days
     INVOICE_EMAILED = "invoice_emailed"
     INVOICE_EMAIL_FAILED = "invoice_email_failed"

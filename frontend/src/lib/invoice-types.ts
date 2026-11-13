@@ -132,6 +132,12 @@ export type InvoiceFull = {
     customer_id: string
     invoice_number: string
     status: string
+    // set when voided (then it's in the Archive, read-only)
+    void_reason?: string | null
+    void_reason_label?: string | null
+    void_note?: string | null
+    voided_at?: string | null
+    voided_by?: string | null
     issue_date: string
     due_date: string
     title: string | null
@@ -187,6 +193,8 @@ export type CustomerLite = {
     billing_address?: string | null
     /** Headings saved for this customer's invoices (Edit columns). */
     invoice_columns?: Partial<ColumnSettings> | null
+    /** Set when archived: hidden from lists and pickers, kept for the records. */
+    archived_at?: string | null
 }
 
 export type ProductLite = { id: string; name: string; description?: string | null; default_price: string }

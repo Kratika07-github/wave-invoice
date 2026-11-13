@@ -202,6 +202,12 @@ class InvoiceOut(BaseModel):
     line_items: list[InvoiceLineItemOut] = []
     created_at: datetime | None = None
     restored_at: datetime | None = None
+    # set when the invoice was voided (it's then in the Archive, read-only)
+    void_reason: str | None = None
+    void_reason_label: str | None = None
+    void_note: str | None = None
+    voided_at: datetime | None = None
+    voided_by: str | None = None
 
     @field_validator("column_settings", mode="before")
     @classmethod
@@ -242,3 +248,8 @@ class ArchivedInvoiceOut(BaseModel):
     currency: str
     deleted_at: datetime
     made_by_ai: bool = False
+    void_reason: str | None = None
+    void_reason_label: str | None = None
+    void_note: str | None = None
+    voided_at: datetime | None = None
+    voided_by: str | None = None

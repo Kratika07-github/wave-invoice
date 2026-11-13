@@ -82,11 +82,11 @@ def is_running(business_id: uuid.UUID) -> bool:
 def maybe_run_after_timesheet(doc_id: uuid.UUID) -> None:
     """Called by the extraction pipeline: once the last timesheet of an upload
     has been read, run AI billing if it's switched on."""
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
     from app.models.business import Business
     from app.models.customer_document import CustomerDocument
 
-    db = SessionLocal()
+    db = background_session("ai")
     try:
         doc = db.get(CustomerDocument, doc_id)
         if doc is None or doc.doc_type != "timesheet":
@@ -117,11 +117,11 @@ def reading_timesheets(db: Session, business_id: uuid.UUID):
 
 
 def _run_once(business_id: uuid.UUID, trigger: str) -> None:
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
     from app.models.ai_run import AiRun
     from app.models.business import Business
 
-    db = SessionLocal()
+    db = background_session("ai")
     run = None
     try:
         business = db.get(Business, business_id)

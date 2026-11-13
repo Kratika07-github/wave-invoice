@@ -155,7 +155,7 @@ def shown_status(inv: Invoice, today: date) -> str:
 
 STATUS_TEXT = {
     "to_approve": "To approve", "draft": "Draft", "sent": "Sent", "viewed": "Viewed", "partially_paid": "Partially paid",
-    "overdue": "Overdue", "paid": "Paid", "cancelled": "Cancelled",
+    "overdue": "Overdue", "paid": "Paid", "cancelled": "Void", "void": "Void",
 }
 
 
@@ -193,6 +193,8 @@ def invoices(db: Session, business: Business, today: date, status: str | None = 
     and search by consultant, PO number or amount. work_month: `month` is the month the work was
     done in (the invoice's billing period), not the invoice date."""
     q = db.query(Invoice).filter(Invoice.business_id == business.id)
+    if status == "void":  # void invoices are kept in the Archive
+        q = q.filter(Invoice.status == InvoiceStatus.VOID).execution_options(include_archived=True)
     if customer_id is not None:
         q = q.filter(Invoice.customer_id == customer_id)
     if month and work_month:
@@ -497,7 +499,10 @@ def customers_overview(db: Session, business: Business, today: date) -> dict:
         open_n[i.customer_id] += 1
         if i.due_date and i.due_date < today:
             late.add(i.customer_id)
-    rows = [{"id": str(c.id), "name": (c.company or c.name or "").strip(), "open": open_n.get(c.id, 0),
+    # archived customers are left out, unless they still owe money
+    custs = [c for c in custs if c.archived_at is None or c.id in owed]
+    rows = [{"id": str(c.id), "name": (c.company or c.name or "").strip() + (" (archived)" if c.archived_at else ""),
+             "open": open_n.get(c.id, 0),
              "due": money_totals(owed[c.id]) if c.id in owed else None, "late": c.id in late,
              "_sort": -sum(owed[c.id].values()) if c.id in owed else 0} for c in custs]
     rows.sort(key=lambda r: (r["_sort"], r["name"].lower()))
@@ -828,7 +833,7 @@ def month_summary(db: Session, business: Business, today: date, month: tuple[int
     billed = drafts = 0
     draft_total: dict[str, Decimal] = defaultdict(Decimal)
     for i in q.all():
-        if i.status == InvoiceStatus.CANCELLED:
+        if i.status in (InvoiceStatus.CANCELLED, InvoiceStatus.VOID):
             continue
         if i.status == InvoiceStatus.DRAFT:
             drafts += 1

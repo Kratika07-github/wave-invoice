@@ -27,14 +27,17 @@ TASKS: list[tuple[str, re.Pattern]] = [(slug, re.compile(rx)) for slug, rx in [
     ("delete-payment", rf"\b{V_DEL}\b.*\b{PAY}\b|\b{PAY}\b.*\b({V_DEL}|galat|wrong|mistake|galti)\b"
                        rf"|\b(galat|wrong|galti|mistake|mistakenly|accidentally|by mistake)\b.*\b{PAY}\b"),
     ("payment-reminders", r"\breminders?\b"),
-    ("customer-delete", rf"\b{V_DEL}\b.*\b{CUST}\b|\b{CUST}\b.*\b{V_DEL}\b"),
+    ("customer-delete", rf"\b{V_DEL}\b.*\b{CUST}\b|\b{CUST}\b.*\b{V_DEL}\b"
+                        rf"|\b(archive\w*|unarchive\w*|inactive|restore\w*)\b.*\b{CUST}\b|\b{CUST}\b.*\b(archive\w*|unarchive\w*|inactive|restore\w*)\b"),
     ("customer-edit", rf"\b{V_EDIT}\w*\b.*\b{CUST}\b|\b{CUST}\b.*\b{V_EDIT}\w*\b"),
     ("customer-add", rf"\b{V_ADD}\b.*\b{CUST}\b|\b{CUST}\b.*\b{V_ADD}\b"),
     ("invoice-duplicate", rf"\b(duplicate|duplicating|clone)\b|\bcopy\b.*\b{INV}\b(?!.*\b(send|bhejo|bhej|pdf|mail|email|download)\b)"
                           rf"|\b{INV} ki copy (bana|banao|banani|banana)|\bsame invoice dobara\b"),
     ("cancel-invoice", rf"\b(cancel|cancell?ed|cancell?ing|void)\b.*\b{INV}\b|\b{INV}\b.*\b(cancel|cancell?ed|void)\b"
                        r"|\bcancel\w* (karne|karu|karun|kare)\b|\bcancel vs\b"
-                       r"|\bcancel\w*\b.*\b(delete|archive)\w*\b|\b(delete|archive)\w*\b.*\bcancel\w*\b"),
+                       r"|\bcancel\w*\b.*\b(delete|archive)\w*\b|\b(delete|archive)\w*\b.*\bcancel\w*\b"
+                       r"|\bvoid\w*\b|\b(galat|wrong)\b.*\bwapas\b.*\b(lena|leni|le lo|lu|lun|loon)\b"
+                       rf"|\bsent\b.*\b{V_DEL}\b|\b{V_DEL}\b.*\bsent\b"),
     ("mark-sent", r"\bmark\w*\b.*\bsent\b|\bsent\b.*\bmark\b|\b(draft se sent|sent status|sent kaise)\b|\bstatus (kaise )?(badle|badlu|change)\b"),
     ("send-invoice", rf"^(?!.*\breminders?\b).*(\b(send|sending|bhej\w*|share|email karu|mail karu)\b.*\b{INV}\b|\b{INV}\b.*\b(send|bhej\w*|share|email|mail)\b)"),
     ("invoice-edit", rf"\b{V_EDIT}\w*\b.*\b{INV}\b|\b{INV}\b.*\b{V_EDIT}\w*\b|\b(add|jodo) (a )?(line|item|row)\b"),
@@ -51,7 +54,7 @@ AREA = {"customer-add": "customer", "customer-edit": "customer", "customer-delet
         "send-invoice": "invoice", "payment-reminders": "invoice"}
 
 # guides for tasks chat can't do itself: asked as a request ("delete customer softcom"), the guide is the answer
-GUIDE_ONLY = {"customer-delete", "customer-edit", "invoice-edit", "invoice-duplicate", "delete-payment"}
+GUIDE_ONLY = {"customer-delete", "customer-edit", "invoice-edit", "invoice-duplicate", "delete-payment", "cancel-invoice"}
 
 # asking about data ("which invoices were changed?"), not how to do a task
 _QUESTION = re.compile(r"\b(which|kaunse|kaunsi|konse|konsi|kitne|kitni|how many|list|show|dikhao|kab|when|did|was|were|hua|hui|kya hua)\b")
@@ -92,7 +95,9 @@ def asks_how(text: str) -> bool:
 
 
 def is_data_question(text: str) -> bool:
-    return bool(_QUESTION.search(_plain(text)))
+    t = _plain(text)
+    # "cancelled invoices", "void invoices of softcom": a list, not "how do I void"
+    return bool(_QUESTION.search(t) or re.search(rf"\b(cancell?ed|voided|void) {INV}\b", t))
 
 
 def follow_up_guide(text: str, last_guide: str | None) -> str | None:

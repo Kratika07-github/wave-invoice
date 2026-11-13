@@ -62,12 +62,12 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
 STATUS_HEAD = {
     "overdue": "overdue invoices", "unpaid": "unpaid invoices", "draft": "draft invoices", "sent": "sent invoices",
     "paid": "paid invoices", "partially_paid": "partially paid invoices", "viewed": "viewed invoices",
-    "cancelled": "cancelled invoices", "to_approve": "invoices to approve", "restored": "restored invoices",
+    "cancelled": "void invoices", "void": "void invoices", "to_approve": "invoices to approve", "restored": "restored invoices",
 }
 
 
 STATUS_TONE = {"overdue": "red", "partially_paid": "amber", "to_approve": "amber", "paid": "green",
-               "draft": "gray", "cancelled": "gray"}
+               "draft": "gray", "cancelled": "gray", "void": "red"}
 
 
 def tag(text: str, tone: str = "blue") -> dict:
@@ -583,7 +583,7 @@ def action_not_yet(invoice: dict | None) -> dict:
     buttons = [link_button(f"Open {invoice['number']}", f"/sales/invoices/{invoice['id']}")] if invoice else []
     buttons.append(link_button("Open Invoices", "/sales/invoices"))
     return {"text": "I can't do that from chat yet. From chat I can approve or reject AI invoices, mark a draft as sent, "
-                    "cancel an invoice, move one to the Archive or restore it, and give you an invoice's PDF. "
+                    "move one to the Archive or restore it, and give you an invoice's PDF. "
                     "For this one, use the app:",
             "items": [], "buttons": buttons}
 

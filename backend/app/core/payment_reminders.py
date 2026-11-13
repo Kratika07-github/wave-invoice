@@ -129,9 +129,10 @@ def _amount_due(inv: Invoice) -> float:
 
 
 def _open_invoices(db: Session, business: Business) -> list[Invoice]:
-    rows = (db.query(Invoice).filter(Invoice.business_id == business.id, Invoice.status.in_(OPEN),
-                                     Invoice.deleted_at.is_(None), Invoice.reminders_paused.is_(False),
-                                     Invoice.due_date.isnot(None)).all())
+    rows = (db.query(Invoice).join(Customer, Customer.id == Invoice.customer_id)
+            .filter(Invoice.business_id == business.id, Invoice.status.in_(OPEN),
+                    Invoice.deleted_at.is_(None), Invoice.reminders_paused.is_(False),
+                    Invoice.due_date.isnot(None), Customer.archived_at.is_(None)).all())  # archived customer: no reminders
     return [i for i in rows if _amount_due(i) > 0]
 
 
@@ -164,7 +165,9 @@ def next_for(db: Session, business: Business, invoice: Invoice, today: date) -> 
             .filter(ReminderLog.invoice_id == invoice.id).order_by(ReminderLog.sent_at).all())
     history = [{"label": label_of(r.offset_days), "status": lg.status, "at": lg.sent_at.isoformat()} for lg, r in sent]
     nxt = None
-    if (business.reminders_enabled and not invoice.reminders_paused and invoice.status in OPEN
+    customer = db.get(Customer, invoice.customer_id)
+    archived = customer is not None and customer.archived_at is not None
+    if (business.reminders_enabled and not invoice.reminders_paused and not archived and invoice.status in OPEN
             and invoice.deleted_at is None and _amount_due(invoice) > 0 and invoice.due_date):
         done = {lg.reminder_rule_id for lg, _ in sent}
         start = business.reminders_started_on or today
@@ -175,7 +178,9 @@ def next_for(db: Session, business: Business, invoice: Invoice, today: date) -> 
             if day >= start and (day >= today or (today - day).days <= CATCH_UP_DAYS):
                 nxt = {"date": max(day, today).isoformat(), "label": label_of(off)}
                 break
-    return {"enabled": business.reminders_enabled, "paused": invoice.reminders_paused, "next": nxt, "history": history}
+    return {"enabled": business.reminders_enabled, "paused": invoice.reminders_paused, "next": nxt, "history": history,
+            # an open invoice that gets no reminders because its customer is archived
+            "customer_archived": archived and invoice.status in OPEN and invoice.deleted_at is None and _amount_due(invoice) > 0}
 
 
 # ---------------------------------------------------------------- the email
@@ -292,12 +297,12 @@ def local_now() -> datetime:
 
 
 def _loop() -> None:
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
 
     while not _stop.is_set():
         now = local_now()
         if now.hour >= settings.reminders_hour:
-            db = SessionLocal()
+            db = background_session("system")
             try:
                 run_all_due(db, now.date())
             except Exception:  # noqa: BLE001

@@ -22,7 +22,7 @@ from app.core.config import settings
 from app.core.document_images import MAX_PAGES, page_images
 from app.core.document_text import extract_text, guess_doc_type
 from app.core.file_storage import MISSING_FILE
-from app.db.session import SessionLocal
+from app.core.activity import background_session
 from app.models.customer_document import CustomerDocument
 
 log = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def _model_name(vision: bool = False) -> str:
 
 def process_document(doc_id: uuid.UUID) -> None:
     """Read the file's text (or have the vision model read a scan), then extract."""
-    db = SessionLocal()
+    db = background_session("ai")
     try:
         doc = db.get(CustomerDocument, doc_id)
         if doc is None:
@@ -94,7 +94,7 @@ def extract_document(doc_id: uuid.UUID) -> None:
     """Pull billing facts out of a document that has text. No-op without a key."""
     if not llm.is_enabled():
         return
-    db = SessionLocal()
+    db = background_session("ai")
     try:
         doc = db.get(CustomerDocument, doc_id)
         if doc is None or not doc.text_content:
@@ -177,11 +177,11 @@ def extract_document(doc_id: uuid.UUID) -> None:
 def _notify_timesheet(doc_id) -> None:
     """The bell: a timesheet came in by email, or one has no customer yet (pick one)."""
     from app.core.notify import BILL_PAGE, notify
-    from app.db.session import SessionLocal
+    from app.core.activity import background_session
     from app.models.customer import Customer
     from app.models.notification import NotificationEvent as E
 
-    db = SessionLocal()
+    db = background_session("ai")
     try:
         doc = db.get(CustomerDocument, doc_id)
         if doc is None or doc.doc_type != "timesheet" or doc.status != "extracted":

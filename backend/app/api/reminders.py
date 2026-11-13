@@ -107,7 +107,7 @@ def list_notifications(
 GROUPS: dict[str, tuple[NotificationEvent, ...]] = {
     "invoices": (NotificationEvent.INVOICE_VIEWED, NotificationEvent.INVOICE_OVERDUE, NotificationEvent.INVOICE_DUE_SOON,
                  NotificationEvent.INVOICE_APPROVED, NotificationEvent.INVOICE_REJECTED, NotificationEvent.INVOICE_SENT,
-                 NotificationEvent.INVOICE_CANCELLED, NotificationEvent.REMINDER_SENT,
+                 NotificationEvent.INVOICE_CANCELLED, NotificationEvent.INVOICE_VOIDED, NotificationEvent.REMINDER_SENT,
                  NotificationEvent.INVOICE_EMAILED, NotificationEvent.INVOICE_EMAIL_FAILED),
     "payments": (NotificationEvent.INVOICE_PAID, NotificationEvent.INVOICE_PARTIALLY_PAID),
     "ai": (NotificationEvent.AI_INVOICE_READY, NotificationEvent.AI_NEEDS_YOU, NotificationEvent.AI_BILLING_FAILED),

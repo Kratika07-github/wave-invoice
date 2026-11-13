@@ -30,5 +30,8 @@ class Customer(Base):
     aliases: Mapped[list | None] = mapped_column(JSONB, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    # Archived: hidden from the customer lists and pickers, never deleted (it
+    # has invoices). Its invoices, documents and statements stay. Restorable.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     business: Mapped["Business"] = relationship()  # noqa: F821

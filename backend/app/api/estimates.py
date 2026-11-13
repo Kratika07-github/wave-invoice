@@ -58,6 +58,13 @@ def _get_customer_or_404(db: Session, business_id: uuid.UUID, customer_id: uuid.
     return customer
 
 
+def _not_archived(customer: Customer) -> Customer:
+    if customer.archived_at is not None:
+        raise HTTPException(status_code=400, detail=f"{customer.company or customer.name} is archived. "
+                                                    "Restore it on its page first.")
+    return customer
+
+
 def _ensure_number_free(db: Session, business_id: uuid.UUID, number: str, exclude_id: uuid.UUID | None = None):
     q = db.query(Estimate.id).filter(
         Estimate.business_id == business_id, func.lower(Estimate.estimate_number) == number.lower()
@@ -83,7 +90,7 @@ def create_estimate(
     db: Session = Depends(get_db),
     business: Business = Depends(get_current_business),
 ) -> Estimate:
-    _get_customer_or_404(db, business.id, payload.customer_id)
+    _not_archived(_get_customer_or_404(db, business.id, payload.customer_id))
     taxes = resolve_taxes(db, business.id, payload.line_items)
     currency, rate = resolve_currency(business, payload.currency, payload.exchange_rate)
 
@@ -167,7 +174,9 @@ def update_estimate(
 
     data = payload.model_dump(exclude_unset=True)
     if data.get("customer_id"):
-        _get_customer_or_404(db, business.id, data["customer_id"])
+        picked = _get_customer_or_404(db, business.id, data["customer_id"])
+        if picked.id != estimate.customer_id:
+            _not_archived(picked)
         estimate.customer_id = data["customer_id"]
     if data.get("estimate_number"):
         _ensure_number_free(db, business.id, data["estimate_number"], exclude_id=estimate.id)
@@ -265,6 +274,7 @@ def duplicate_estimate(
     business: Business = Depends(get_current_business),
 ) -> Estimate:
     original = _get_estimate_or_404(db, business.id, estimate_id)
+    _not_archived(_get_customer_or_404(db, business.id, original.customer_id))
     today = date.today()
     valid_days = (
         (original.expiry_date - original.issue_date).days if original.expiry_date else DEFAULT_VALID_DAYS
@@ -309,6 +319,7 @@ def convert_estimate_to_invoice(
     estimate = _get_estimate_or_404(db, business.id, estimate_id)
     if estimate.converted_invoice_id is not None:
         raise HTTPException(status_code=400, detail="This estimate has already been converted")
+    _not_archived(_get_customer_or_404(db, business.id, estimate.customer_id))
 
     today = date.today()
     invoice = Invoice(

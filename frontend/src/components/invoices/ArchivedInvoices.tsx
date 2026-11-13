@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bot, LoaderCircle, RotateCcw, Trash2 } from "lucide-react"
+import { Link } from "react-router-dom"
+import { Bot, Eye, LoaderCircle, Lock, RotateCcw, Trash2 } from "lucide-react"
 import { apiGet, apiSend } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { formatCurrency } from "@/lib/currency"
@@ -18,6 +19,12 @@ export type ArchivedInvoice = {
     currency: string
     deleted_at: string
     made_by_ai: boolean
+    // void: a sent invoice taken back, kept here for the records (no restore / delete)
+    void_reason?: string | null
+    void_reason_label?: string | null
+    void_note?: string | null
+    voided_at?: string | null
+    voided_by?: string | null
 }
 
 export const archivedKey = (businessId?: string) => ["invoices-archived", businessId]
@@ -66,7 +73,7 @@ function matches(inv: ArchivedInvoice, f: InvoiceFilters): boolean {
     return true
 }
 
-/** Deleted invoices: restore them, or delete them for good. */
+/** Deleted drafts (restore them, or delete them for good) and void invoices (kept for the records). */
 export function ArchivedInvoices({
     businessId,
     filters,
@@ -120,8 +127,8 @@ export function ArchivedInvoices({
     return (
         <div>
             <p className="mb-4 text-sm text-slate-600">
-                Deleted invoices stay here until you restore them or delete them permanently. They aren't counted in totals, reports or
-                reminders while they're here.
+                Deleted drafts and voided invoices. Drafts can be restored or deleted permanently. Voided invoices are kept here for your
+                records with their numbers; they can't be restored or deleted. None of these count in totals, reports or reminders.
             </p>
             {message && (
                 <p className={message.ok ? "mb-4 text-sm text-green-700" : "mb-4 text-sm text-red-700"} role="status">
@@ -153,13 +160,13 @@ export function ArchivedInvoices({
                                 <th className="py-3 pr-3 font-semibold">Number</th>
                                 <th className="py-3 pr-3 font-semibold">Customer</th>
                                 <th className="py-3 pr-3 text-right font-semibold">Total</th>
-                                <th className="py-3 pr-3 font-semibold">Deleted</th>
+                                <th className="py-3 pr-3 font-semibold">Removed</th>
                                 <th className="py-3 text-right font-semibold">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((inv) => (
-                                <tr key={inv.id} className="border-b border-slate-200">
+                                <tr key={inv.id} className="border-b border-slate-200 align-top">
                                     <td className="py-3.5 pr-3">
                                         <StatusBadge status={inv.status} />
                                     </td>
@@ -170,10 +177,35 @@ export function ArchivedInvoices({
                                             {inv.made_by_ai && <Bot className="size-4 text-blue-700" aria-label="Made By AI" />}
                                         </span>
                                     </td>
-                                    <td className="max-w-56 truncate py-3.5 pr-3 text-slate-900">{inv.customer_name}</td>
+                                    <td className="max-w-72 py-3.5 pr-3 text-slate-900">
+                                        <div className="truncate">{inv.customer_name}</div>
+                                        {inv.status === "void" && (inv.void_reason_label || inv.void_note) && (
+                                            <div className="mt-0.5 text-xs text-slate-500" title={inv.voided_by ? `Voided by ${inv.voided_by}` : undefined}>
+                                                {[inv.void_reason_label, inv.void_note].filter(Boolean).join(": ")}
+                                            </div>
+                                        )}
+                                    </td>
                                     <td className="py-3.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatCurrency(inv.total, inv.currency)}</td>
-                                    <td className="py-3.5 pr-3 whitespace-nowrap text-slate-700">{formatDate(inv.deleted_at.slice(0, 10))}</td>
+                                    <td className="py-3.5 pr-3 whitespace-nowrap text-slate-700">
+                                        {inv.status === "void" ? "Voided " : "Deleted "}
+                                        {formatDate((inv.voided_at ?? inv.deleted_at).slice(0, 10))}
+                                    </td>
                                     <td className="py-2 text-right">
+                                        {inv.status === "void" ? (
+                                            <div className="inline-flex items-center gap-3">
+                                                <Link
+                                                    to={`/sales/invoices/${inv.id}`}
+                                                    className="inline-flex items-center gap-1 rounded-full border whitespace-nowrap border-blue-600 px-3 py-1 font-semibold text-blue-700 hover:bg-blue-50"
+                                                >
+                                                    <Eye className="size-4" />
+                                                    View
+                                                </Link>
+                                                <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-slate-500">
+                                                    <Lock className="size-3.5" />
+                                                    Kept for records
+                                                </span>
+                                            </div>
+                                        ) : (
                                         <div className="inline-flex items-center gap-2">
                                             <button
                                                 type="button"
@@ -208,6 +240,7 @@ export function ArchivedInvoices({
                                                 Delete permanently
                                             </button>
                                         </div>
+                                        )}
                                     </td>
                                 </tr>
                             ))}

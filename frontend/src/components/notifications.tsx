@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
 import {
+    Ban,
     Bell,
     Bot,
     CalendarClock,
@@ -62,6 +63,7 @@ const LOOKS: Record<string, Look> = {
     reminder_sent: { icon: Mail, tone: BLUE },
     invoice_emailed: { icon: Mail, tone: GREEN },
     invoice_email_failed: { icon: Mail, tone: RED },
+    invoice_voided: { icon: Ban, tone: RED },
     many: { icon: Bell, tone: BLUE },
 }
 

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.assistant import actions as A
 from app.assistant import data as D
+from app.assistant import goto as G
 from app.assistant import howto as H
 from app.assistant import llm_intent as L2
 from app.assistant import page as P
@@ -163,7 +164,8 @@ def answer(db: Session, business: Business, today: date, message: str | None = N
     if task and (how or H.asks_how(text_in)):
         return _help(task, state, 1, 1.0)
     if task in H.GUIDE_ONLY and not H.is_data_question(text_in):  # "delete customer softcom", "edit INV-0003"
-        return _help(task, state, 1, 1.0, "I can't do that from chat, but here's how to do it in the app:")
+        res = _help(task, state, 1, 1.0, "I can't do that from chat, but here's how to do it in the app:")
+        return _with_goto(res, db, business, s, text_in)
     # someone asking us to DO something (Phase 3): a preview with Confirm / Cancel
     kind = None if how else A.detect(text_in)
     if kind in A.OFF:  # switched off for now: say where to do it in the app
@@ -171,8 +173,9 @@ def answer(db: Session, business: Business, today: date, message: str | None = N
         if s.invoice or P.on_open_invoice(state):
             d = D.find_invoice(db, business, s.invoice or P.on_open_invoice(state))
             inv = {"number": d.invoice_number, "id": str(d.id)} if d else None
-        guide = {"payment": "record-payment", "create_customer": "customer-add"}.get(kind)
-        return Result(A.off_reply(kind, inv), {**state, "misses": 0, "intent": "help", "help_topic": guide} if guide
+        guide = {"payment": "record-payment", "create_customer": "customer-add", "cancel_invoice": "cancel-invoice"}.get(kind)
+        reply = G.add_buttons(A.off_reply(kind, inv), G.task_buttons(text_in, s.customer_id, s.customer, inv))
+        return Result(reply, {**state, "misses": 0, "intent": "help", "help_topic": guide} if guide
                       else {**state, "misses": 0}, "action_request", 3)
     if kind == "check_mail":  # run by the API (it needs the mailbox task runner); nothing to confirm
         return Result({"text": "", "items": [], "buttons": []}, {**state, "misses": 0}, "action_check_mail", 1, 1.0)
@@ -189,13 +192,19 @@ def answer(db: Session, business: Business, today: date, message: str | None = N
         d = D.find_invoice(db, business, s.invoice) if s.invoice else None
         if d:  # "INV-0001 bhej do": that invoice first
             res.reply["buttons"].insert(0, R.link_button(f"Open {d.invoice_number}", f"/sales/invoices/{d.id}"))
-        return res
+        return _with_goto(res, db, business, s, text_in, after_first=bool(d))
     if not how and any(re.search(p, text.replace("<invoice>", "invoiceref")) for p in ACTION_WORDS):
         inv = None
         if s.invoice:
             d = D.find_invoice(db, business, s.invoice)
             inv = {"number": d.invoice_number, "id": str(d.id)} if d else None
-        return Result(R.action_not_yet(inv), {**state, "misses": 0}, "action_request", 3)
+        reply = G.add_buttons(R.action_not_yet(inv), G.task_buttons(text_in, s.customer_id, s.customer, inv))
+        return Result(reply, {**state, "misses": 0}, "action_request", 3)
+    if not how and not H.is_data_question(text_in) and G.write_request(text_in):
+        # "invoice banao", "north ka invoice banao", "mailbox connect karo", "timesheet upload karni hai"
+        reply = G.write_reply(text_in, s.customer_id, s.customer)
+        if reply:
+            return Result(reply, {**state, "misses": 0}, "action_request", 3)
 
     taught = _taught(db, business)
     scored = score_intents(text, taught)
@@ -311,6 +320,21 @@ def answer(db: Session, business: Business, today: date, message: str | None = N
     if l2_info and res.level == 1:
         res.level = 2
     return _meta(res, best.name, l2_info, text)
+
+
+def _with_goto(res: Result, db: Session, business: Business, s: Slots, question: str, after_first: bool = False) -> Result:
+    """A task chat can't do: add a button to where it's done (that invoice / customer, or the page)."""
+    inv = None
+    if s.invoice:
+        d = D.find_invoice(db, business, s.invoice)
+        inv = {"number": d.invoice_number, "id": str(d.id)} if d else None
+    extra = G.task_buttons(question, s.customer_id, s.customer, inv)
+    if after_first and res.reply.get("buttons"):
+        first, rest = res.reply["buttons"][0], res.reply["buttons"][1:]
+        res.reply["buttons"] = [first] + G.add_buttons({"buttons": rest}, [b for b in extra if b["href"] != first.get("href")])["buttons"]
+    else:
+        G.add_buttons(res.reply, extra)
+    return res
 
 
 def _help(topic, state: dict, level: int, score: float, prefix: str | None = None) -> Result:

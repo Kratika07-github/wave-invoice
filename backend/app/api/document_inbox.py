@@ -93,13 +93,21 @@ def _out(d: CustomerDocument, names: dict[str, str]) -> dict:
         "bill_to": a.get("bill_to"),
         "suggestions": [s for s in (a.get("suggestions") or []) if s in names],
         "new_customer": a.get("new_customer"),
+        "archived": a.get("archived") if state == "archived" else None,
         "review_count": document_edits.review_count(d.extracted_data, d.field_confidence, d.user_edits)
         if d.status == "extracted" else 0,
     }
 
 
+def _already(c: Customer, then: str) -> str:
+    if c.archived_at is not None:
+        return f"{c.company or c.name} is already a customer (archived). Restore it and save the documents there instead."
+    return f"{c.company or c.name} is already a customer. {then}"
+
+
 def _names(db: Session, business_id: uuid.UUID) -> dict[str, str]:
-    return {str(c.id): c.company or c.name for c in db.query(Customer).filter(Customer.business_id == business_id)}
+    return {str(c.id): (c.company or c.name) + (" (archived)" if c.archived_at else "")
+            for c in db.query(Customer).filter(Customer.business_id == business_id)}
 
 
 # ------------------------------------------------------------------ list / upload
@@ -255,7 +263,7 @@ def create_customer_from_document(
     wanted = payload.company or payload.name
     for c in db.query(Customer).filter(Customer.business_id == business.id):
         if same_company(wanted, c.company) or (not c.company and same_company(wanted, c.name)):
-            raise HTTPException(status_code=409, detail=f"{c.company or c.name} is already a customer. File the document under it instead.")
+            raise HTTPException(status_code=409, detail=_already(c, "File the document under it instead."))
     customer = Customer(business_id=business.id, **payload.model_dump())
     db.add(customer)
     db.flush()
@@ -267,6 +275,77 @@ def create_customer_from_document(
     db.commit()
     db.refresh(doc)
     return {"customer_id": str(customer.id), "also_filed": filed, "document": _out(doc, _names(db, business.id))}
+
+
+# ------------------------------------------------------------------ New Customer -> "Fill from documents"
+
+
+class DraftIn(BaseModel):
+    document_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
+def _draft_docs(db: Session, business: Business, ids: list[uuid.UUID]) -> list[CustomerDocument]:
+    docs = db.query(CustomerDocument).filter(CustomerDocument.business_id == business.id, CustomerDocument.id.in_(ids)).all()
+    if len(docs) != len(set(ids)):
+        raise HTTPException(status_code=404, detail="Document not found")
+    return sorted(docs, key=lambda d: d.uploaded_at)
+
+
+@router.post("/customer-draft")
+def customer_draft(payload: DraftIn, db: Session = Depends(get_db), business: Business = Depends(get_current_business)) -> dict:
+    """The New Customer form filled from these documents (uploaded here first).
+    Poll it: "reading" until every document has been read."""
+    from app.core import customer_from_docs
+    from app.core.document_assign import customer_keys
+
+    docs = _draft_docs(db, business, payload.document_ids)
+    files = [{"id": str(d.id), "filename": d.original_filename, "doc_type": d.doc_type, "status": d.status, "error": d.error,
+              "read": d.status not in ("processing", "extracting")} for d in docs]
+    if not all(f["read"] for f in files):
+        return {"state": "reading", "documents": files}
+    read = [{"id": str(d.id), "filename": d.original_filename, "doc_type": d.doc_type,
+             "values": d.extracted_data or {}, "confidence": d.field_confidence or {}}
+            for d in docs if d.status == "extracted"]
+    customers = db.query(Customer).filter(Customer.business_id == business.id).all()
+    out = customer_from_docs.build(read, own_names(business), customer_keys(customers))
+    if not read:
+        out["note"] = ("The documents couldn't be read by the AI (it may be switched off, or the files are unclear), "
+                       "so fill in the details yourself.")
+    return {"state": "ready", "documents": files, **out}
+
+
+class CustomerFromDocsIn(NewCustomerIn):
+    document_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
+@router.post("/create-customer-from-documents")
+def create_customer_from_documents(
+    payload: CustomerFromDocsIn,
+    db: Session = Depends(get_db),
+    business: Business = Depends(get_current_business),
+) -> dict:
+    """Create the customer (details checked by the user) and file these
+    documents under it, plus any other waiting document for them."""
+    docs = _draft_docs(db, business, payload.document_ids)
+    own = own_names(business)
+    if is_own_name(payload.company, own) or (not payload.company and is_own_name(payload.name, own)):
+        raise HTTPException(status_code=400, detail="That's your own company. It can't be added as a customer.")
+    wanted = payload.company or payload.name
+    for c in db.query(Customer).filter(Customer.business_id == business.id):
+        if same_company(wanted, c.company) or (not c.company and same_company(wanted, c.name)):
+            raise HTTPException(status_code=409, detail=_already(c, "Save the documents there instead."))
+    customer = Customer(business_id=business.id, **payload.model_dump(exclude={"document_ids"}))
+    db.add(customer)
+    db.flush()
+    for doc in docs:
+        learn_alias(customer, customer_name_in(doc, own), own)
+        doc.customer_id = customer.id
+        doc.assignment = {**(doc.assignment or {}), "state": "assigned", "by_user": True, "unfiled": False,
+                          "reason": "Filed by you (new customer)"}
+    db.commit()
+    filed = refile_waiting(db, business.id)
+    db.commit()
+    return {"customer_id": str(customer.id), "filed": len(docs), "also_filed": filed}
 
 
 # ------------------------------------------------------------------ billing details (review / correct)
@@ -332,6 +411,73 @@ def save_details(doc_id: uuid.UUID, payload: DetailsIn, db: Session = Depends(ge
     db.commit()
     db.refresh(doc)
     return _details_out(doc)
+
+
+# ------------------------------------------------------------------ by customer / invoice details
+
+
+_TIMESHEETS_SHOWN = 3
+
+
+@router.get("/by-customer")
+def by_customer(db: Session = Depends(get_db), business: Business = Depends(get_current_business)) -> list[dict]:
+    """Each customer's documents together (contracts + latest timesheets), with
+    whether everything the invoice needs has been checked. Read only."""
+    from sqlalchemy.orm import defer
+
+    from app.core.field_sources import invoice_details
+
+    docs = (
+        db.query(CustomerDocument)
+        .options(defer(CustomerDocument.text_content))
+        .filter(CustomerDocument.business_id == business.id, CustomerDocument.customer_id.isnot(None))
+        .order_by(CustomerDocument.uploaded_at.desc())
+        .all()
+    )
+    customers = {c.id: c for c in db.query(Customer).filter(Customer.business_id == business.id)}
+    groups: dict = {}
+    for d in docs:
+        groups.setdefault(d.customer_id, []).append(d)
+    out = []
+    for cid, items in groups.items():
+        c = customers.get(cid)
+        if c is None:
+            continue
+        contracts = [d for d in items if d.doc_type != "timesheet"]
+        sheets = [d for d in items if d.doc_type == "timesheet"][:_TIMESHEETS_SHOWN]
+        info = invoice_details(items, business.currency, snippets=False)
+        out.append({
+            "customer_id": str(cid),
+            "name": c.company or c.name,
+            "archived": c.archived_at is not None,
+            "documents": [{
+                "id": str(d.id), "original_filename": d.original_filename, "doc_type": d.doc_type, "status": d.status,
+                "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
+                "review_count": document_edits.review_count(d.extracted_data, d.field_confidence, d.user_edits)
+                if d.status == "extracted" else 0,
+            } for d in contracts + sheets],
+            "timesheets_total": sum(1 for d in items if d.doc_type == "timesheet"),
+            "reading": any(d.status in ("processing", "extracting") for d in items),
+            "to_check": info["to_check"],
+            "waiting_timesheet": info["waiting_timesheet"],
+            "latest_timesheet": info["latest_timesheet"],
+        })
+    out.sort(key=lambda g: (g["archived"], g["name"].lower()))
+    return out
+
+
+@router.get("/invoice-details/{customer_id}")
+def customer_invoice_details(customer_id: uuid.UUID, db: Session = Depends(get_db),
+                             business: Business = Depends(get_current_business)) -> dict:
+    """What this customer's invoice will be filled with, and the line in the
+    document each value comes from. Read only: no AI, nothing saved."""
+    from app.core.field_sources import invoice_details
+
+    c = _customer_or_404(db, business.id, customer_id)
+    docs = db.query(CustomerDocument).filter(CustomerDocument.business_id == business.id,
+                                             CustomerDocument.customer_id == c.id).all()
+    info = invoice_details(docs, business.currency)
+    return {"customer_id": str(c.id), "name": c.company or c.name, "archived": c.archived_at is not None, **info}
 
 
 # ------------------------------------------------------------------ retry / file / delete

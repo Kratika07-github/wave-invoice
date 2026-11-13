@@ -998,6 +998,8 @@ export interface components {
             phone?: string | null;
             /** Billing Address */
             billing_address?: string | null;
+            /** Archived At */
+            archived_at?: string | null;
         };
         /** CustomerUpdate */
         CustomerUpdate: {

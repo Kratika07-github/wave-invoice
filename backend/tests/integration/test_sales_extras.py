@@ -129,10 +129,10 @@ def test_customer_statement_numbers(api):
     a = api.invoice(c, issue_date="2026-10-01", due_date="2026-10-15")               # 1000, overdue
     b = api.invoice(c, issue_date="2026-11-02", due_date="2099-12-02")               # 1000, not yet due
     d = api.invoice(c)                                                                 # draft: left out
-    x = api.invoice(c)                                                                 # cancelled: left out
+    x = api.invoice(c)                                                                 # void: left out
     for i in (a, b, x):
         assert api.post(f"/invoices/{i['id']}/status", json={"status": "sent"}).status_code == 200
-    api.post(f"/invoices/{x['id']}/status", json={"status": "cancelled"})
+    api.post(f"/invoices/{x['id']}/void", json={"reason": "wrong_details"})
     api.post(f"/invoices/{a['id']}/payments", json={"amount": "400", "method": "upi", "payment_date": "2026-10-20"})
 
     s = api.get(f"/customers/{c}/statement").json()
