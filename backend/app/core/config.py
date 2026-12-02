@@ -12,7 +12,13 @@ class Settings(BaseSettings):
     environment: str = "development"
     debug: bool = True
 
-    # Database
+    # Database: MongoDB. MONGODB_URL from Atlas (mongodb+srv://...) or a local
+    # mongodb://localhost:27017. MONGODB_DB = database name (empty: the one in
+    # the URL, else "invoice_app").
+    mongodb_url: str = "mongodb://localhost:27017"
+    mongodb_db: str = ""
+    # Old Postgres database: only read by `python -m app.scripts.pg_to_mongo`
+    # (copies the data over once).
     database_url: str = "postgresql://postgres:postgres@localhost:5432/invoice_app"
 
     # Auth

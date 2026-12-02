@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from datetime import date, timedelta
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.notify import BILL_PAGE, notify
 from app.models.business import Business

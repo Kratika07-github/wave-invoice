@@ -1,0 +1,24 @@
+"""Imports every model (relationships and foreign-key rules need them all)."""
+from app.models import activity_log  # noqa: F401
+from app.models import ai_run  # noqa: F401
+from app.models import assistant_action  # noqa: F401
+from app.models import assistant_log  # noqa: F401
+from app.models import bill  # noqa: F401
+from app.models import bill_payment  # noqa: F401
+from app.models import business  # noqa: F401
+from app.models import customer  # noqa: F401
+from app.models import customer_document  # noqa: F401
+from app.models import email_intake  # noqa: F401
+from app.models import estimate  # noqa: F401
+from app.models import invoice  # noqa: F401
+from app.models import invoice_attachment  # noqa: F401
+from app.models import invoice_email  # noqa: F401
+from app.models import notification  # noqa: F401
+from app.models import payment  # noqa: F401
+from app.models import product_service  # noqa: F401
+from app.models import receipt  # noqa: F401
+from app.models import recurring_invoice  # noqa: F401
+from app.models import reminder  # noqa: F401
+from app.models import sales_tax  # noqa: F401
+from app.models import user  # noqa: F401
+from app.models import vendor  # noqa: F401

@@ -1,6 +1,6 @@
 # Backend — Wave-Parity Invoice App (Phase 0)
 
-FastAPI + SQLAlchemy + PostgreSQL. Implements auth (signup/login) and
+FastAPI + MongoDB (models keep a SQLAlchemy-style API, see app/db/sa/core.py). Implements auth (signup/login) and
 multi-tenant business creation — the Phase 0 foundation from the build plan.
 
 ## Quickstart
@@ -15,13 +15,13 @@ pip install -r requirements.txt
 
 # 3. Configure environment
 cp .env.example .env
-# edit .env — at minimum set a real JWT_SECRET_KEY and your DATABASE_URL
+# edit .env — at minimum set a real JWT_SECRET_KEY and your MONGODB_URL
 
-# 4. Make sure Postgres is running and the database exists
-#    (see the full setup guide for Docker or native install instructions)
+# 4. Indexes (the app also does this at startup)
+python -m app.db.indexes
 
-# 5. Run migrations
-alembic upgrade head
+# 5. Only once, if you have data in the old Postgres database (DATABASE_URL):
+python -m app.scripts.pg_to_mongo
 
 # 6. Start the dev server
 uvicorn app.main:app --reload
@@ -36,11 +36,11 @@ Health check: http://localhost:8000/api/health
 app/
   api/          # route handlers (auth.py, businesses.py, deps.py)
   core/         # config.py (env settings), security.py (JWT/password hashing)
-  db/           # session.py (SQLAlchemy engine/session/Base)
+  db/           # session.py (MongoDB connection, Base), sa/ (SQLAlchemy-style layer), indexes.py
   models/       # SQLAlchemy ORM models
   schemas/      # Pydantic request/response schemas
   main.py       # FastAPI app entrypoint
-alembic/        # migrations
+alembic/        # old Postgres migrations (not used with MongoDB)
 requirements.txt
 .env.example
 ```

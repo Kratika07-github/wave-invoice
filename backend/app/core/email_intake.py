@@ -39,7 +39,7 @@ from email import policy
 from email.message import EmailMessage as MimeMessage
 from email.utils import parseaddr, parsedate_to_datetime
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.config import settings
 
@@ -652,34 +652,18 @@ _locks_guard = threading.Lock()
 def _check_lock(business_id):
     """One check per business at a time: in this process (thread lock) and
     across processes / the poller ("Check now" on another worker) with a
-    Postgres advisory lock on its own connection. Yields False if busy."""
-    from sqlalchemy import text
-
-    from app.db.session import engine
+    shared lock document in MongoDB. Yields False if busy."""
+    from app.db.locks import shared_lock
 
     with _locks_guard:
         local = _locks.setdefault(str(business_id), threading.Lock())
     if not local.acquire(blocking=False):
         yield False
         return
-    key = (uuid.UUID(str(business_id)).int ^ 0x6D61696C) & 0x7FFFFFFFFFFFFFFF  # "mail"
-    conn = None
     try:
-        conn = engine.connect()
-        got = conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar()
-        conn.commit()
-        try:
+        with shared_lock(f"mail:{business_id}", wait=False) as got:
             yield bool(got)
-        finally:
-            if got:
-                try:
-                    conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
-                    conn.commit()
-                except Exception:  # noqa: BLE001 — a dropped connection releases it anyway
-                    conn.invalidate()
     finally:
-        if conn is not None:
-            conn.close()
         local.release()
 
 

@@ -9,7 +9,7 @@ import uuid
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.invoice_calc import LineInput, TaxRate, calculate_totals
 from app.models.business import Business

@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.notification import Notification, NotificationEvent

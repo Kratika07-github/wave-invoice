@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.billing_match import match_customer
 from app.core.invoice_fill import SourceDoc

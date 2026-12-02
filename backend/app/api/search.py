@@ -18,8 +18,8 @@ from difflib import SequenceMatcher, get_close_matches
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import String, and_, cast, false, or_, true
-from sqlalchemy.orm import Session
+from app.db.sa import String, and_, cast, false, or_, true
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.db.session import get_db

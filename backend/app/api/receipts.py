@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core.file_storage import existing_file

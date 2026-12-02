@@ -8,6 +8,7 @@ from app.api import (
     cron, search, activity,
 )
 from app.core.config import settings
+from app.models import _all as _models  # noqa: F401,E402 - every model loaded before the first request
 
 app = FastAPI(title=settings.app_name)
 
@@ -53,6 +54,19 @@ app.include_router(assistant.router)
 app.include_router(search.router)
 app.include_router(activity.router)
 app.include_router(cron.router)  # daily notification checks for an outside cron
+
+
+@app.on_event("startup")
+def _mongodb_indexes() -> None:
+    # MongoDB: unique keys and lookup indexes (quick when they already exist)
+    import logging
+
+    from app.db.indexes import ensure_indexes
+
+    try:
+        ensure_indexes()
+    except Exception:  # noqa: BLE001 - the app still starts; the log says why
+        logging.getLogger(__name__).exception("couldn't create the MongoDB indexes")
 
 
 @app.on_event("startup")

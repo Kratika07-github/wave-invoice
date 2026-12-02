@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.session import get_db

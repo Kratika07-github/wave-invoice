@@ -3,8 +3,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from app.db.sa import func
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business, get_current_user
 from app.core.file_storage import IMAGE_TYPES, delete_file, save_file

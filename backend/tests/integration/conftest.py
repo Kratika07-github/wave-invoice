@@ -1,4 +1,4 @@
-"""Integration tests: the real FastAPI app + a real PostgreSQL test database.
+"""Integration tests: the real FastAPI app + a real MongoDB test database.
 Only the LLM and the exchange-rate API are faked (no network, no API key, no
 emails sent).
 
@@ -6,10 +6,12 @@ emails sent).
     pip install pytest httpx          # once
     pytest tests/integration -q
 
-The tests use their own database: your DATABASE_URL with "_test" added to the
-name (wave_invoice -> wave_invoice_test), created and migrated on the first run.
-Set TEST_DATABASE_URL to use another one. They never touch your real data:
-they refuse to start on a database whose name doesn't end in "_test"."""
+The tests use their own database on the same MongoDB (MONGODB_URL in .env):
+your database name with "_test" added (invoice_app -> invoice_app_test). It is
+emptied at the start of every run. Set TEST_MONGODB_DB to use another name,
+and TEST_MONGODB_URL to use another server (a local one is much faster).
+They never touch your real data: they refuse to start on a database whose
+name doesn't end in "_test"."""
 import os, sys, uuid, re
 from decimal import Decimal
 from pathlib import Path
@@ -21,53 +23,39 @@ if "app.core.config" in sys.modules:
     raise SystemExit("Run the integration tests on their own: pytest tests/integration")
 
 
-def _test_db_url() -> str:
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
+def _test_db_name() -> str:
+    name = os.environ.get("TEST_MONGODB_DB")
+    if not name:
         from dotenv import dotenv_values
         env = {**dotenv_values(Path(__file__).resolve().parents[2] / ".env"), **os.environ}
-        base = env.get("DATABASE_URL")
+        base = env.get("MONGODB_DB") or ""
         if not base:
-            raise SystemExit("Set DATABASE_URL in backend/.env (or TEST_DATABASE_URL) so the tests can find PostgreSQL.")
-        if base.startswith("postgres://"):
-            base = "postgresql://" + base[len("postgres://"):]
-        head, sep, query = base.partition("?")  # swap only the database name, keep the rest as typed
-        cut = head.rfind("/")
-        url = head[: cut + 1] + (head[cut + 1:] or "invoice") + "_test" + sep + query
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    from sqlalchemy.engine import make_url
-    name = make_url(url).database or ""
+            url = env.get("MONGODB_URL") or ""
+            path = url.split("://", 1)[-1].split("/", 1)[1] if "/" in url.split("://", 1)[-1] else ""
+            base = path.split("?", 1)[0] or "invoice_app"
+        name = base + "_test"
     if not name.endswith("_test"):
         raise SystemExit(f"The test database must be a separate one ending in _test (got {name!r}).")
-    return url
+    return name
 
 
-def _prepare(url: str) -> None:
-    """Create the test database if it's missing, then bring it up to date with the migrations."""
-    from sqlalchemy import create_engine, text
-    from sqlalchemy.engine import make_url
-    u = make_url(url)
-    admin = create_engine(u.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    with admin.connect() as c:
-        if not c.execute(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": u.database}).scalar():
-            c.execute(text(f'CREATE DATABASE "{u.database}"'))
-    admin.dispose()
-    from alembic import command
-    from alembic.config import Config
-    backend = Path(__file__).resolve().parents[2]
-    cfg = Config(str(backend / "alembic.ini"))
-    cfg.set_main_option("script_location", str(backend / "alembic"))
-    command.upgrade(cfg, "head")
-
-
-_URL = _test_db_url()
-os.environ["DATABASE_URL"] = _URL
+_DB = _test_db_name()
+os.environ["MONGODB_DB"] = _DB
+if os.environ.get("TEST_MONGODB_URL"):  # e.g. a local mongodb://localhost:27017 (much faster than Atlas)
+    os.environ["MONGODB_URL"] = os.environ["TEST_MONGODB_URL"]
 os.environ["GROQ_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["EMAIL_POLLER"] = "false"
 os.environ["CRON_SECRET"] = ""
-_prepare(_URL)
+
+from app.db.session import get_client, database_name  # noqa: E402
+
+if not database_name().endswith("_test"):  # last check before any test writes
+    raise SystemExit(f"Refusing to run: the app is pointed at {database_name()!r}, not a _test database.")
+get_client().drop_database(database_name())  # a clean database every run
+from app.db.indexes import ensure_indexes  # noqa: E402
+
+ensure_indexes()
 
 import pytest
 from fastapi.testclient import TestClient
@@ -76,10 +64,6 @@ import app.main
 from app.core import file_storage, llm, fx_rates
 from app.core.config import settings
 import fake_llm
-
-from sqlalchemy.engine import make_url as _mk
-if not (_mk(settings.database_url).database or "").endswith("_test"):  # last check before any test writes
-    raise SystemExit(f"Refusing to run: the app is pointed at {_mk(settings.database_url).database!r}, not a _test database.")
 
 DOCS = str(Path(__file__).parent / "files") + "/"
 FX_DOWN = []

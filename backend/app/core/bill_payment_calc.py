@@ -2,8 +2,8 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from app.db.sa import func
+from app.db.sa.orm import Session
 
 from app.models.bill import Bill, BillStatus
 from app.models.bill_payment import BillPayment

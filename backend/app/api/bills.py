@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, selectinload
+from app.db.sa.orm import Session, selectinload
 
 from app.api.deps import get_current_business
 from app.core.bill_calc import generate_bill_number

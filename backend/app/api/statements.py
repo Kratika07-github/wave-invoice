@@ -14,7 +14,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core import statement_calc as sc

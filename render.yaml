@@ -1,4 +1,4 @@
-# Render Blueprint: the backend (FastAPI) + a free Postgres database.
+# Render Blueprint: the backend (FastAPI). Database: MongoDB Atlas (MONGODB_URL).
 # Render dashboard → New → Blueprint → pick this repo. Fill the values marked
 # "sync: false" when Render asks for them.
 #
@@ -8,14 +8,6 @@
 #     only while it's awake);
 #   - uploaded files live on the server's temporary disk and go away when the
 #     service is redeployed or restarted (the database keeps everything else);
-#   - the free database expires 30 days after it is created.
-databases:
-  - name: wave-invoice-db
-    plan: free
-    region: singapore
-    databaseName: invoice_app
-    user: invoice_app
-
 services:
   - type: web
     name: wave-invoice-api
@@ -24,8 +16,8 @@ services:
     region: singapore
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    # Migrations run on every start, so a new deploy brings the database up to date.
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    # The MongoDB indexes are checked on every start.
+    startCommand: python -m app.db.indexes && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -35,10 +27,11 @@ services:
         value: production
       - key: DEBUG
         value: "false"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: wave-invoice-db
-          property: connectionString
+      # Atlas connection string (Network Access must allow Render: 0.0.0.0/0)
+      - key: MONGODB_URL
+        sync: false
+      - key: MONGODB_DB
+        value: invoice_app
       - key: JWT_SECRET_KEY
         generateValue: true
       # Protects saved mailbox app passwords. Make one with:

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.invoice_calc import calculate_invoice_totals, calculate_line_total, generate_invoice_number
 from app.models.invoice import Invoice, InvoiceLineItem, InvoiceStatus

@@ -21,7 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core import dashboard_calc as calc

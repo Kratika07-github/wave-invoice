@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core.notification_checks import run_if_due

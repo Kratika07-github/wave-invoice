@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import uuid
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.assistant import data as D
 from app.models.business import Business

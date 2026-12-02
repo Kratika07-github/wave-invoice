@@ -24,7 +24,7 @@ import threading
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core import invoice_email as IE
 from app.core.config import settings

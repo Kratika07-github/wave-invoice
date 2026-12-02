@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business, get_current_user
 from app.core.ai_billing import is_running, reading_timesheets, run_ai_billing

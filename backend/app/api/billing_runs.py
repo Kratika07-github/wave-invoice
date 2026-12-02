@@ -21,8 +21,8 @@ from decimal import Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from app.db.sa import or_
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.api.invoices import new_invoice

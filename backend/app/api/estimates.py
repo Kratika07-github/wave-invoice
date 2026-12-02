@@ -4,8 +4,8 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from sqlalchemy import func
-from sqlalchemy.orm import Session, selectinload
+from app.db.sa import func
+from app.db.sa.orm import Session, selectinload
 
 from app.api.deps import get_current_business
 from app.api.document_helpers import (

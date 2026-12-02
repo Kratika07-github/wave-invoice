@@ -7,7 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # keeps this module importable (and testable) without SQLAlchemy
-    from sqlalchemy.orm import Session
+    from app.db.sa.orm import Session
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")

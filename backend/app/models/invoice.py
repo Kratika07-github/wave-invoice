@@ -3,11 +3,11 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text, false
-from sqlalchemy import Enum as SAEnum
-from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy import event
-from sqlalchemy.orm import Mapped, Session, mapped_column, relationship, with_loader_criteria
+from app.db.sa import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text, false
+from app.db.sa import Enum as SAEnum
+from app.db.sa.dialects.postgresql import JSONB, UUID
+from app.db.sa.core import register_loader_criteria
+from app.db.sa.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 from app.models import sales_tax  # noqa: F401  (registers sales_taxes for the FK below)
@@ -180,10 +180,4 @@ class InvoiceLineItemTax(Base):
 INCLUDE_ARCHIVED = {"include_archived": True}
 
 
-@event.listens_for(Session, "do_orm_execute")
-def _hide_archived_invoices(state) -> None:
-    if (state.is_select and not state.is_column_load and not state.is_relationship_load
-            and not state.execution_options.get("include_archived", False)):
-        state.statement = state.statement.options(
-            with_loader_criteria(Invoice, lambda cls: cls.deleted_at.is_(None), include_aliases=True)
-        )
+register_loader_criteria(Invoice, lambda cls: cls.deleted_at.is_(None), option_key="include_archived")

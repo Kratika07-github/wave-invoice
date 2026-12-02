@@ -2,9 +2,9 @@ import uuid
 from datetime import date, datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, false
-from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.db.sa import Boolean, Date, DateTime, ForeignKey, String, false
+from app.db.sa.dialects.postgresql import JSONB, UUID
+from app.db.sa.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 

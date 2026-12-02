@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy.orm import Session, selectinload
+from app.db.sa.orm import Session, selectinload
 
 from app.core.dashboard_calc import aging_bucket
 from app.core.invoice_fill import names_match

@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.invoice_calc import next_number
 

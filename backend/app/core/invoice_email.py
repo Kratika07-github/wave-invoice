@@ -22,7 +22,7 @@ from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core import email_intake
 from app.core.invoice_pdf import generate_invoice_pdf

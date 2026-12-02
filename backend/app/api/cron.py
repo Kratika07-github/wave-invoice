@@ -8,7 +8,7 @@ import hmac
 from datetime import date
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.core.config import settings
 from app.core.notification_checks import run_all

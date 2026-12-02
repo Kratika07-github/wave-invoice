@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from app.db.sa.exc import IntegrityError
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core.file_storage import delete_file

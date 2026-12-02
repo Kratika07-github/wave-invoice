@@ -2,9 +2,9 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.db.sa import DateTime, ForeignKey, Numeric, String
+from app.db.sa.dialects.postgresql import UUID
+from app.db.sa.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 from app.models.business import Business

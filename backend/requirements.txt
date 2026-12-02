@@ -1,5 +1,7 @@
 fastapi==0.141.1
 uvicorn[standard]==0.52.4
+pymongo>=4.6,<5
+# Only for copying the old Postgres data once (python -m app.scripts.pg_to_mongo):
 SQLAlchemy==2.0.52
 alembic==1.19.2
 psycopg2-binary==2.9.13

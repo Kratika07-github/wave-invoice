@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.assistant.intents import BY_NAME
 from app.assistant.matcher import help_topics

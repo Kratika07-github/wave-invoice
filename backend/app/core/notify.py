@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.models.notification import Notification, NotificationEvent
 

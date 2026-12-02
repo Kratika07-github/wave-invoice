@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from app.db.sa import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from app.db.sa.dialects.postgresql import JSONB, UUID
+from app.db.sa.orm import Mapped, mapped_column
 
 from app.db.session import Base
 

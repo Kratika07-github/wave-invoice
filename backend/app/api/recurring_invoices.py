@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, selectinload
+from app.db.sa.orm import Session, selectinload
 
 from app.api.deps import get_current_business
 from app.core.recurring_calc import generate_due_invoices_for_business, generate_invoice_from_recurring

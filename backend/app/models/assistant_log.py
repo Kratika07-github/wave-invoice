@@ -10,9 +10,9 @@ keeps reading it the same way; learned wordings are then understood without AI.
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from app.db.sa import Boolean, DateTime, ForeignKey, Integer, String
+from app.db.sa.dialects.postgresql import UUID
+from app.db.sa.orm import Mapped, mapped_column
 
 from app.db.session import Base
 

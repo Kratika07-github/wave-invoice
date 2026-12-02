@@ -8,7 +8,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import date
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.models.invoice import Invoice, InvoiceStatus
 
@@ -16,24 +16,12 @@ from app.models.invoice import Invoice, InvoiceStatus
 @contextmanager
 def business_billing_lock(business_id: uuid.UUID):
     """One invoice-creating pass per business at a time (Bill from Timesheets
-    and AI billing), across requests and processes: a Postgres advisory lock
-    on its own connection, held until the block ends."""
-    from sqlalchemy import text
+    and AI billing), across requests and processes: a shared lock
+    (a document in MongoDB), held until the block ends."""
+    from app.db.locks import shared_lock
 
-    from app.db.session import engine
-
-    key = business_id.int & 0x7FFFFFFFFFFFFFFF
-    conn = engine.connect()
-    try:
-        conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": key})
-        conn.commit()
+    with shared_lock(f"billing:{business_id}"):
         yield
-    finally:
-        try:
-            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
-            conn.commit()
-        finally:
-            conn.close()
 
 
 # an overtime line: "Overtime – X" (older invoices) or "X — overtime"

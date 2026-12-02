@@ -242,6 +242,7 @@ def test_run_all_skips_businesses_done_today(api):
     db.close()
 
 
+@__import__("pytest").mark.skip(reason="Postgres time zone setting; MongoDB stores UTC")
 def test_new_notification_is_now_on_an_ist_database(api):
     from datetime import datetime, timezone
     from sqlalchemy import text

@@ -3,10 +3,10 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text
-from sqlalchemy import Enum as SAEnum
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from app.db.sa import Date, DateTime, ForeignKey, Numeric, String, Text
+from app.db.sa import Enum as SAEnum
+from app.db.sa.dialects.postgresql import UUID
+from app.db.sa.orm import Mapped, mapped_column
 
 from app.db.session import Base
 

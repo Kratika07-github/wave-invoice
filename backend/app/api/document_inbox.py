@@ -15,8 +15,8 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import and_, or_
-from sqlalchemy.orm import Session
+from app.db.sa import and_, or_
+from app.db.sa.orm import Session
 
 from app.api.deps import get_current_business
 from app.core import document_edits, llm
@@ -423,7 +423,7 @@ _TIMESHEETS_SHOWN = 3
 def by_customer(db: Session = Depends(get_db), business: Business = Depends(get_current_business)) -> list[dict]:
     """Each customer's documents together (contracts + latest timesheets), with
     whether everything the invoice needs has been checked. Read only."""
-    from sqlalchemy.orm import defer
+    from app.db.sa.orm import defer
 
     from app.core.field_sources import invoice_details
 

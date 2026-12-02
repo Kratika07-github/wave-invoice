@@ -23,7 +23,7 @@ from app.core.document_extract import REVIEW_THRESHOLD
 from app.core.invoice_fill import names_match
 
 if TYPE_CHECKING:  # the matching itself (classify) needs no database
-    from sqlalchemy.orm import Session
+    from app.db.sa.orm import Session
 
     from app.models.business import Business
     from app.models.customer import Customer

@@ -1,7 +1,7 @@
 """All Activity: a record of everything done in a business.
 
 Nothing calls this from the endpoints. Every committed change to the tracked
-tables is noticed here (SQLAlchemy session events) and written to
+tables is noticed here (session events) and written to
 activity_log after the commit, so:
   * a change that fails or is rolled back leaves no entry;
   * if writing the log ever fails, the user's own action is already saved
@@ -23,8 +23,8 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import event, inspect, insert
-from sqlalchemy.orm import Session
+from app.db.sa import event, inspect
+from app.db.sa.orm import Session
 
 log = logging.getLogger(__name__)
 
@@ -739,8 +739,7 @@ def _after_commit(db: Session) -> None:
             "link": e.get("link"), "changes": e.get("changes") or None,
         })
     try:
-        with db.get_bind().begin() as conn:
-            conn.execute(insert(ActivityLog.__table__), values)
+        db.raw_insert(ActivityLog, values)
     except Exception:  # noqa: BLE001
         log.exception("activity: couldn't write %d entries", len(values))
 

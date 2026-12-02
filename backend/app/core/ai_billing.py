@@ -25,7 +25,7 @@ import threading
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 log = logging.getLogger(__name__)
 

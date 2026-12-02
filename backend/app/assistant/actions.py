@@ -37,7 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from fastapi import BackgroundTasks, HTTPException
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.assistant import data as D
 from app.assistant.matcher import help_topics

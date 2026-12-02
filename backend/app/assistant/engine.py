@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy.orm import Session
+from app.db.sa.orm import Session
 
 from app.assistant import actions as A
 from app.assistant import data as D
