@@ -71,11 +71,12 @@ function dayLabel(d: Date): string {
     return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
 }
 
-export function AllActivity() {
+/** `userId`: only what that team member did (Settings -> Team -> a person). */
+export function AllActivity({ userId }: { userId?: string } = {}) {
     const { business } = useBusiness()
     const [who, setWho] = useState("")
     const [area, setArea] = useState("")
-    const [period, setPeriod] = useState("30")
+    const [period, setPeriod] = useState(userId ? "7" : "30")
     const [from, setFrom] = useState("")
     const [to, setTo] = useState("")
     const [typed, setTyped] = useState("")
@@ -87,7 +88,8 @@ export function AllActivity() {
 
     const params = useMemo(() => {
         const p: Record<string, string> = {}
-        if (who) p.who = who
+        if (userId) p.user = userId
+        else if (who) p.who = who
         if (area) p.area = area
         if (q) p.q = q
         if (period === "custom") {
@@ -99,7 +101,7 @@ export function AllActivity() {
             p.since = ymd(d)
         }
         return p
-    }, [who, area, q, period, from, to])
+    }, [userId, who, area, q, period, from, to])
 
     const base = `/api/businesses/${business?.id}/activity`
     const url = (offset: number) => `${base}?${new URLSearchParams({ ...params, offset: String(offset), limit: String(PAGE) })}`
@@ -151,13 +153,15 @@ export function AllActivity() {
                         className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-400"
                     />
                 </label>
-                <select aria-label="Who did it" value={who} onChange={(e) => setWho(e.target.value)} className={select}>
-                    {WHO.map(([v, l]) => (
-                        <option key={v} value={v}>
-                            {l}
-                        </option>
-                    ))}
-                </select>
+                {!userId && (
+                    <select aria-label="Who did it" value={who} onChange={(e) => setWho(e.target.value)} className={select}>
+                        {WHO.map(([v, l]) => (
+                            <option key={v} value={v}>
+                                {l}
+                            </option>
+                        ))}
+                    </select>
+                )}
                 <select aria-label="What" value={area} onChange={(e) => setArea(e.target.value)} className={select}>
                     {AREAS.map(([v, l]) => (
                         <option key={v} value={v}>

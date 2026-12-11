@@ -95,7 +95,7 @@ export default function RecurringInvoiceDetail() {
 
             <div className="flex items-start justify-between mb-6">
                 <div>
-                    <h1 className="text-3xl font-serif mb-2 capitalize">
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-2 capitalize">
                         {template.frequency} recurring invoice
                     </h1>
                     <StatusBadge status={template.status} />

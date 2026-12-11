@@ -69,6 +69,7 @@ export function BusinessSection({
                             {business.address && <div className="whitespace-pre-line">{business.address}</div>}
                             {business.phone && <div>{business.phone}</div>}
                             {business.email && <div>{business.email}</div>}
+                            {business.gstin && <div>GSTIN: {business.gstin}</div>}
                             <button
                                 type="button"
                                 onClick={() => setEditOpen(true)}
@@ -201,7 +202,7 @@ function EditBusinessDialog({
     onOpenChange: (v: boolean) => void
     onSaved: () => Promise<void>
 }) {
-    const [form, setForm] = useState({ name: "", address: "", phone: "", email: "", currency: "INR" })
+    const [form, setForm] = useState({ name: "", address: "", phone: "", email: "", currency: "INR", gstin: "" })
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -213,6 +214,7 @@ function EditBusinessDialog({
                 phone: business.phone ?? "",
                 email: business.email ?? "",
                 currency: business.currency,
+                gstin: business.gstin ?? "",
             })
             setError(null)
         }
@@ -229,6 +231,7 @@ function EditBusinessDialog({
                 phone: form.phone.trim() || null,
                 email: form.email.trim() || null,
                 currency: form.currency,
+                gstin: form.gstin.trim() || null,
             })
             await onSaved()
             onOpenChange(false)
@@ -265,6 +268,10 @@ function EditBusinessDialog({
                             <Label htmlFor="biz-email">Email</Label>
                             <Input id="biz-email" type="email" value={form.email} onChange={set("email")} />
                         </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="biz-gstin">GSTIN / Tax ID</Label>
+                        <Input id="biz-gstin" value={form.gstin} onChange={set("gstin")} maxLength={20} placeholder="Optional, printed on invoices" />
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="biz-currency">Home Currency</Label>

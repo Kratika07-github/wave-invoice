@@ -48,7 +48,7 @@ export function AssistantHi({ className }: { className?: string }) {
 
 /**
  * The assistant's face: an original illustrated help-desk person (grey blazer,
- * short hair, trimmed beard, headset, Books badge). Drawn in SVG so it stays
+ * short hair, trimmed beard, headset, SmartInvoice badge). Drawn in SVG so it stays
  * sharp at every size and can move: it blinks, breathes, and (when `waving`)
  * waves hello. `mini` = just the head and shoulders for small round avatars.
  * Animations live in index.css (asst-*) and switch off for reduced motion.
@@ -106,7 +106,7 @@ export function AssistantPerson({ waving = false, mini = false, className }: { w
                 <rect x="78" y="53" width="7.5" height="12.5" rx="3.6" fill="#1f2937" />
                 <path d="M38 64.5 Q39.5 74.5 51 73.2" stroke="#1f2937" strokeWidth="1.8" fill="none" strokeLinecap="round" />
                 <ellipse cx="52.4" cy="73" rx="2.8" ry="2" fill="#1f2937" />
-                {/* Books badge */}
+                {/* SmartInvoice badge */}
                 <rect x="71" y="100" width="11" height="13" rx="2" fill="#fff" />
                 <rect x="71" y="100" width="11" height="4" rx="2" fill="#2563eb" />
                 <rect x="73" y="106.5" width="7" height="1.6" rx=".8" fill="#cbd5e1" />
@@ -125,7 +125,7 @@ export function AssistantPerson({ waving = false, mini = false, className }: { w
     )
 }
 
-/** Small round face (same agent as the "Hi" picture) for the Ask Books button, the
+/** Small round face (same agent as the "Hi" picture) for the Ask SmartInvoice button, the
  *  chat header and next to answers. He blinks now and then. */
 export function AssistantAvatar({ size = 28, className }: { size?: number; className?: string }) {
     return (
@@ -140,7 +140,7 @@ export function AssistantAvatar({ size = 28, className }: { size?: number; class
     )
 }
 
-/** "Ask Books" button icon: a small friendly robot on a blue tile (blinks now and then). */
+/** "Ask SmartInvoice" button icon: a small friendly robot on a blue tile (blinks now and then). */
 export function AssistantBot({ size = 36, className }: { size?: number; className?: string }) {
     const bg = `asst-bot-${useId().replace(/:/g, "")}`
     return (

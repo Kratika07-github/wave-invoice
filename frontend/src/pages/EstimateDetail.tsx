@@ -109,7 +109,7 @@ export default function EstimateDetail() {
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-semibold text-slate-900">Estimate #{estimate.estimate_number}</h1>
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">Estimate #{estimate.estimate_number}</h1>
                     <StatusBadge status={shown} />
                 </div>
                 <div className="flex flex-wrap gap-2">

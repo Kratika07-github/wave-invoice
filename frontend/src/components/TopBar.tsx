@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Bell, BookOpen, Camera, CheckCheck, ChevronDown, LoaderCircle, LogOut, Trash2 } from "lucide-react"
+import { Bell, Camera, CheckCheck, ChevronDown, LoaderCircle, LogOut, ShieldCheck, Trash2, UserCog } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,6 +13,7 @@ import { apiSend, apiUpload } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import { useBusiness } from "@/lib/business-context"
 import { API_URL, APP_NAME } from "@/lib/config"
+import { LogoMark } from "@/components/LogoMark"
 import { ConfirmDialog, ConfirmNote } from "@/components/ConfirmDialog"
 import { UserAvatar, displayNameOf, initialsOf, squarePhoto } from "@/components/UserAvatar"
 import { NotificationRow, useMarkAllRead, useNotificationFeed, useOpenNotification } from "@/components/notifications"
@@ -168,9 +169,11 @@ function UserMenu() {
                         <UserAvatar size={28} />
                     )}
                     <span className="max-w-40 truncate">{displayName}</span>
-                    <span className="hidden rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-slate-700 sm:inline">
-                        STARTER
-                    </span>
+                    {business?.my_role && (
+                        <span className="hidden rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-slate-700 uppercase sm:inline">
+                            {business.my_role}
+                        </span>
+                    )}
                     <ChevronDown className="size-4" />
                 </button>
             </DropdownMenuTrigger>
@@ -210,6 +213,18 @@ function UserMenu() {
                     <DropdownMenuItem onSelect={() => void removePhoto()} disabled={busy}>
                         <Trash2 className="size-4" />
                         Remove Photo
+                    </DropdownMenuItem>
+                )}
+                {(business?.my_role === "owner" || business?.my_role === "admin") && (
+                    <DropdownMenuItem onSelect={() => navigate("/settings/team")}>
+                        <UserCog className="size-4" />
+                        Team
+                    </DropdownMenuItem>
+                )}
+                {user?.is_platform_admin && (
+                    <DropdownMenuItem onSelect={() => navigate("/admin")}>
+                        <ShieldCheck className="size-4" />
+                        Platform Admin
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onSelect={() => setTimeout(() => setConfirmOpen(true), 0)}>
@@ -255,9 +270,7 @@ export function TopBar() {
     return (
         <header className="sticky top-0 z-30 flex print:hidden h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:gap-4 sm:px-5">
             <Link to="/" className="flex items-center gap-2 text-2xl font-bold tracking-tight text-blue-900">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-                    <BookOpen className="size-5" />
-                </span>
+                <LogoMark className="size-8" />
                 {APP_NAME}
             </Link>
             <div className="flex min-w-0 flex-1 justify-center">

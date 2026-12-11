@@ -5,7 +5,7 @@ from app.api import (
     payments, products_services, recurring_invoices, reminders,
     vendors, bills, bill_payments, receipts, dashboard, statements, sales_taxes, invoice_attachments,
     customer_documents, exchange_rates, billing_runs, document_inbox, ai_billing, email_intake, assistant,
-    cron, search, activity,
+    cron, search, activity, team, admin,
 )
 from app.core.config import settings
 from app.models import _all as _models  # noqa: F401,E402 - every model loaded before the first request
@@ -53,6 +53,9 @@ app.include_router(email_intake.router)
 app.include_router(assistant.router)
 app.include_router(search.router)
 app.include_router(activity.router)
+app.include_router(team.router)
+app.include_router(team.invites_router)
+app.include_router(admin.router)
 app.include_router(cron.router)  # daily notification checks for an outside cron
 
 

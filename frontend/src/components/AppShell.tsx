@@ -1,21 +1,18 @@
 import { Fragment, useState } from "react"
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
+import { Link, Navigate, NavLink, Outlet } from "react-router-dom"
 import {
     ChevronLeft,
     ChevronRight,
     Plus,
     LayoutDashboard,
-    CreditCard,
-    ShoppingCart,
     FileText,
-    Scale,
-    Landmark,
-    Wallet,
-    PieChart,
     Users,
-    Percent,
-    Gift,
-    ChevronDown,
+    Sparkles,
+    FolderOpen,
+    ScrollText,
+    UserCog,
+    Eye,
+    PauseCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useBusiness } from "@/lib/business-context"
@@ -35,70 +32,40 @@ const CREATE_NEW: { group: string; items: { label: string; path: string }[] }[] 
         group: "Sales",
         items: [
             { label: "Invoice", path: "/sales/invoices/new" },
-            { label: "Estimate", path: "/sales/estimates/new" },
-            { label: "Recurring Invoice", path: "/sales/recurring/new" },
             { label: "Customer", path: "/sales/customers" },
-            { label: "Product Or Service", path: "/sales/products-services" },
         ],
     },
     {
-        group: "Purchases",
-        items: [
-            { label: "Bill", path: "/purchases/bills/new" },
-            { label: "Vendor", path: "/purchases/vendors" },
-            { label: "Receipt", path: "/receipts" },
-        ],
+        group: "Billing Tools",
+        items: [{ label: "Invoices From Timesheets", path: "/sales/bill-from-timesheets" }],
     },
 ]
 
-type SubItem = {
-    label: string
-    path: string
-}
-
-type NavItem = {
-    label: string
+type NavLinkItem = {
+    label: string // short name under the icon
+    title: string // full name (tooltip, screen readers)
     icon: React.ElementType
-    path?: string       // present = single link, no children
-    children?: SubItem[] // present = expandable flyout
+    path: string
+    ai?: boolean
 }
 
-const navItems: NavItem[] = [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/" },
-    {
-        label: "Sales & Payments",
-        icon: CreditCard,
-        children: [
-            { label: "Invoices", path: "/sales/invoices" },
-            { label: "Estimates", path: "/sales/estimates" },
-            { label: "Recurring Invoices", path: "/sales/recurring" },
-            { label: "Bill From Timesheets", path: "/sales/bill-from-timesheets" },
-            { label: "Documents", path: "/sales/documents" },
-            { label: "Customer Statements", path: "/sales/customer-statements" },
-            { label: "Customers", path: "/sales/customers" },
-            { label: "Products & Services", path: "/sales/products-services" },
-        ],
-    },
-    {
-        label: "Purchases",
-        icon: ShoppingCart,
-        children: [
-            { label: "Bills", path: "/purchases/bills" },
-            { label: "Vendors", path: "/purchases/vendors" },
-        ],
-    },
-    { label: "Receipts", icon: FileText, path: "/receipts" },
-    { label: "Accounting", icon: Scale },
-    { label: "Banking", icon: Landmark },
-    { label: "Payroll", icon: Wallet },
-    { label: "Reports", icon: PieChart },
-    { label: "Wave Advisors", icon: Users },
-    { label: "Tax Filing", icon: Percent },
-    { label: "Perks", icon: Gift },
+// Slim dark sidebar (dashboard design "Option C"): icon + short name.
+// Only built sections are listed. Estimates, Recurring Invoices, Products &
+// Services and Purchases (Bills, Vendors, Receipts) are hidden from the menu;
+// their pages still open from a direct link.
+const NAV: NavLinkItem[] = [
+    { label: "Home", title: "Dashboard", icon: LayoutDashboard, path: "/" },
+    { label: "Invoices", title: "Invoices", icon: FileText, path: "/sales/invoices" },
+    { label: "Customers", title: "Customers", icon: Users, path: "/sales/customers" },
+    { label: "AI Billing", title: "Bill From Timesheets", icon: Sparkles, path: "/sales/bill-from-timesheets", ai: true },
+    { label: "Documents", title: "Documents", icon: FolderOpen, path: "/sales/documents" },
+    { label: "Statements", title: "Customer Statements", icon: ScrollText, path: "/sales/customer-statements" },
 ]
 
 export function AppShell() {
-    const { business } = useBusiness()
+    const { business, needsSetup } = useBusiness()
+    // Signed in but no business yet (new account): step 2 of sign-up.
+    if (needsSetup) return <Navigate to="/setup" replace />
     // Another business opened: start every page, the search box and the
     // chat afresh, so nothing of the previous business stays on screen.
     return (
@@ -109,166 +76,91 @@ export function AppShell() {
 }
 
 function Shell() {
-    const location = useLocation()
-
-    // A section starts expanded if the current URL is already inside it —
-    // e.g. landing on /sales/invoices via a direct link should show the
-    // Sales & Payments flyout open, not collapsed.
-    const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
-        const initial: Record<string, boolean> = {}
-        for (const item of navItems) {
-            if (item.children?.some((c) => location.pathname.startsWith(c.path))) {
-                initial[item.label] = true
-            }
-        }
-        return initial
-    })
-
-    function toggle(label: string) {
-        setExpanded((prev) => ({ ...prev, [label]: !prev[label] }))
-    }
-
+    const { business } = useBusiness()
+    const role = business?.my_role ?? "owner"
+    const manager = role === "owner" || role === "admin"
     // Starts closed on phones/tablets, where the sidebar overlays the page.
     const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1024)
 
     return (
-        <div className="flex min-h-screen flex-col bg-white">
+        <div className="flex min-h-screen flex-col bg-[#F5F7FB]">
             <TopBar />
             <div className="flex flex-1">
                 <aside
                     className={cn(
-                        "fixed top-16 left-0 z-40 flex print:hidden h-[calc(100vh-4rem)] shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:sticky",
-                        collapsed ? "w-0 border-r-0" : "w-64 shadow-xl lg:shadow-none"
+                        "fixed top-16 left-0 z-40 flex print:hidden h-[calc(100vh-4rem)] shrink-0 flex-col bg-[#101828] transition-[width] duration-200 lg:sticky",
+                        collapsed ? "w-0" : "w-[92px] shadow-xl lg:shadow-none"
                     )}
                 >
-                    <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", collapsed && "invisible")}>
-                        <div className="p-4">
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button
-                                        className="flex items-center gap-2 text-base font-semibold text-blue-700 hover:text-blue-800"
-                                        type="button"
-                                    >
-                                        <span className="flex size-5 items-center justify-center rounded-full bg-blue-600 text-white">
-                                            <Plus className="size-3.5" strokeWidth={3} />
-                                        </span>
-                                        Create New
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-56">
-                                    {CREATE_NEW.map((section, i) => (
-                                        <div key={section.group}>
-                                            {i > 0 && <DropdownMenuSeparator />}
-                                            <DropdownMenuLabel className="text-xs text-slate-500">{section.group}</DropdownMenuLabel>
-                                            {section.items.map((item) => (
-                                                <DropdownMenuItem key={item.label} asChild>
-                                                    <Link to={item.path}>{item.label}</Link>
-                                                </DropdownMenuItem>
-                                            ))}
-                                        </div>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-
-                <nav className="flex-1 px-2 overflow-y-auto">
-                    {navItems.map((item) => {
-                        const Icon = item.icon
-
-                        // Disabled: no path, no children — not built yet.
-                        if (!item.path && !item.children) {
-                            return (
-                                <div
-                                    key={item.label}
-                                    className="flex items-center gap-3 px-3 py-2.5 rounded-md text-slate-300 cursor-not-allowed select-none"
-                                    aria-disabled="true"
+                    <div className={cn("flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto overflow-x-hidden py-4", collapsed && "invisible")}>
+                        {role !== "viewer" && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    title="Create new"
+                                    aria-label="Create new"
+                                    className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm transition-colors hover:bg-blue-500"
                                 >
-                                    <Icon className="w-5 h-5" />
-                                    <span className="text-sm">{item.label}</span>
-                                </div>
-                            )
-                        }
+                                    <Plus className="size-6" strokeWidth={2.5} />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent side="right" align="start" className="w-56">
+                                {CREATE_NEW.map((section, i) => (
+                                    <div key={section.group}>
+                                        {i > 0 && <DropdownMenuSeparator />}
+                                        <DropdownMenuLabel className="text-xs text-slate-500">{section.group}</DropdownMenuLabel>
+                                        {section.items.map((item) => (
+                                            <DropdownMenuItem key={item.label} asChild>
+                                                <Link to={item.path}>{item.label}</Link>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </div>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                        )}
 
-                        // Expandable section with sub-items.
-                        if (item.children) {
-                            const isOpen = !!expanded[item.label]
-                            const isActiveSection = item.children.some((c) =>
-                                location.pathname.startsWith(c.path)
-                            )
-                            return (
-                                <div key={item.label}>
-                                    <button
-                                        type="button"
-                                        onClick={() => toggle(item.label)}
-                                        className={cn(
-                                            "w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
-                                            isActiveSection
-                                                ? "text-blue-700 font-medium"
-                                                : "text-slate-600 hover:bg-slate-100"
-                                        )}
+                        <nav aria-label="Main" className="flex w-full flex-col items-center gap-1.5 px-2.5">
+                            {NAV.map((item) => {
+                                const Icon = item.icon
+                                return (
+                                    <NavLink
+                                        key={item.path}
+                                        to={item.path}
+                                        end={item.path === "/"}
+                                        title={item.title}
+                                        aria-label={item.title}
+                                        className={({ isActive }) =>
+                                            cn(
+                                                "relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-semibold transition-colors",
+                                                isActive ? "bg-white/12 text-white" : "text-slate-300 hover:bg-white/6 hover:text-white"
+                                            )
+                                        }
                                     >
-                                        <Icon className="w-5 h-5" />
-                                        <span className="flex-1 text-left">{item.label}</span>
-                                        <ChevronDown
-                                            className={cn(
-                                                "w-4 h-4 transition-transform",
-                                                isOpen && "rotate-180"
-                                            )}
-                                        />
-                                    </button>
-                                    {isOpen && (
-                                        <div className="ml-8 flex flex-col border-l border-slate-200 pl-3 mb-1">
-                                            {item.children.map((sub) => (
-                                                <NavLink
-                                                    key={sub.path}
-                                                    to={sub.path}
-                                                    className={({ isActive }) =>
-                                                        cn(
-                                                            "py-2 text-sm transition-colors",
-                                                            isActive
-                                                                ? "text-blue-700 font-medium"
-                                                                : "text-slate-500 hover:text-slate-800"
-                                                        )
-                                                    }
-                                                >
-                                                    {sub.label}
-                                                </NavLink>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )
-                        }
-
-                        // Plain single-link item.
-                        return (
+                                        <Icon className="size-5" />
+                                        <span className="w-full truncate text-center">{item.label}</span>
+                                        {item.ai && <span className="absolute top-1.5 right-3 size-2 rounded-full bg-violet-400" aria-hidden />}
+                                    </NavLink>
+                                )
+                            })}
+                        </nav>
+                        {manager && (
                             <NavLink
-                                key={item.label}
-                                to={item.path!}
-                                end={item.path === "/"}
+                                to="/settings/team"
+                                title="Team"
+                                aria-label="Team"
                                 className={({ isActive }) =>
                                     cn(
-                                        "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
-                                        isActive
-                                            ? "bg-blue-50 text-blue-700 font-medium"
-                                            : "text-slate-600 hover:bg-slate-100"
+                                        "mt-6 flex w-[72px] flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-semibold transition-colors",
+                                        isActive ? "bg-white/12 text-white" : "text-slate-300 hover:bg-white/6 hover:text-white"
                                     )
                                 }
                             >
-                                <Icon className="w-5 h-5" />
-                                {item.label}
+                                <UserCog className="size-5" />
+                                Team
                             </NavLink>
-                        )
-                    })}
-                </nav>
-
-                        <div className="m-4 rounded-lg bg-slate-50 p-4">
-                            <p className="text-sm font-semibold text-slate-900">Accept Card &amp; UPI Payments</p>
-                            <p className="mt-1 text-xs text-slate-500">Get paid online straight from your invoices.</p>
-                            <span className="mt-2 inline-block text-xs font-semibold uppercase tracking-wide text-blue-700">
-                                Coming Soon
-                            </span>
-                        </div>
+                        )}
                     </div>
 
                     <button
@@ -283,6 +175,18 @@ function Shell() {
 
                 <main className="min-w-0 flex-1">
                     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-10 sm:py-10 lg:px-16 print:max-w-none print:p-0">
+                        {business?.suspended && (
+                            <p className="mb-6 flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900 print:hidden">
+                                <PauseCircle className="mt-0.5 size-4 shrink-0" />
+                                This business has been paused, so nothing in it can be opened. Contact support to restore it.
+                            </p>
+                        )}
+                        {role === "viewer" && !business?.suspended && (
+                            <p className="mb-6 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 print:hidden">
+                                <Eye className="mt-0.5 size-4 shrink-0 text-slate-500" />
+                                You have view-only access to {business?.name}. Ask an Owner or Admin if you need to make changes.
+                            </p>
+                        )}
                         <Outlet />
                     </div>
                 </main>

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Archive, Bot, ChevronDown, RefreshCw, Search } from "lucide-react"
+import { Archive, ChevronDown, Clock, IndianRupee, Plus, RefreshCw, Search, TriangleAlert, Wallet } from "lucide-react"
 import { api, apiDownload, apiGet } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { formatDate } from "@/lib/format"
@@ -11,6 +11,7 @@ import { isAwaitingApproval } from "@/components/invoices/AiApproval"
 import { ArchivedInvoices, archivedKey, dateRange, matchesArchived, useArchivedInvoices } from "@/components/invoices/ArchivedInvoices"
 import { PaymentRemindersButton, PaymentRemindersDialog } from "@/components/invoices/PaymentReminders"
 import { cn } from "@/lib/utils"
+import { AiBanner, Avatar, PageHeader, StatCard } from "@/components/page-kit"
 import { StatusBadge } from "@/components/StatusBadge"
 import { ConfirmDialog, ConfirmNote, InvoiceSummaryCard } from "@/components/ConfirmDialog"
 import { VoidInvoiceDialog, canVoid } from "@/components/invoices/VoidInvoiceDialog"
@@ -367,18 +368,27 @@ export default function Invoices() {
 
     return (
         <div>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Invoices</h1>
-                <div className="flex flex-wrap items-center gap-3">
-                    <PaymentRemindersButton base={`/api/businesses/${business.id}`} onClick={() => setRemindersOpen(true)} />
-                    <Link
-                        to="/sales/invoices/new"
-                        className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
-                    >
-                        Create An Invoice
-                    </Link>
-                </div>
-            </div>
+            <PageHeader
+                title="Invoices"
+                subtitle={
+                    invoicesQuery.data
+                        ? `${invoicesQuery.data.length} ${invoicesQuery.data.length === 1 ? "invoice" : "invoices"}` +
+                          (summaryQuery.data ? ` · ${summaryQuery.data.overdue_count} overdue` : "")
+                        : undefined
+                }
+                actions={
+                    <>
+                        <PaymentRemindersButton base={`/api/businesses/${business.id}`} onClick={() => setRemindersOpen(true)} />
+                        <Link
+                            to="/sales/invoices/new"
+                            className="flex h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                        >
+                            <Plus className="size-4" />
+                            Create invoice
+                        </Link>
+                    </>
+                }
+            />
             <PaymentRemindersDialog open={remindersOpen} onOpenChange={setRemindersOpen} base={`/api/businesses/${business.id}`} />
 
             <SummaryStrip
@@ -451,9 +461,8 @@ export default function Invoices() {
             </div>
 
             {/* Tabs */}
-            <div className="relative my-8 flex justify-center">
-                <div className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
-                <div role="tablist" className="relative flex max-w-full overflow-x-auto rounded-xl bg-blue-50 p-1">
+            <div className="my-7 flex">
+                <div role="tablist" aria-label="Invoice views" className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1">
                     {tabTotals.map(([key, label, count]) => (
                         <TabButton key={key} active={tab === key} onClick={() => pickTab(key)} label={label} count={count} />
                     ))}
@@ -467,21 +476,17 @@ export default function Invoices() {
             </div>
 
             {(aiCount > 0 || tab === "ai") && (
-                <button
-                    type="button"
+                <AiBanner
                     onClick={() => (tab === "ai" ? (setTab("unpaid"), setPickedFor(null)) : pickTab("ai"))}
-                    aria-pressed={tab === "ai"}
-                    className={cn(
-                        "-mt-4 mb-6 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
-                        tab === "ai" ? "border-blue-300 bg-blue-50" : "border-blue-200 bg-white hover:bg-blue-50"
-                    )}
+                    pressed={tab === "ai"}
+                    className="-mt-4 mb-6"
+                    action={tab === "ai" ? "Back to invoices" : "Review now →"}
                 >
-                    <Bot className="size-5 shrink-0 text-blue-700" />
-                    <span className="font-semibold text-blue-950">
-                        {aiCount} {aiCount === 1 ? "invoice" : "invoices"} created by AI · awaiting your approval
-                    </span>
-                    <span className="ml-auto font-semibold text-blue-700">{tab === "ai" ? "Back to invoices" : "View"}</span>
-                </button>
+                    <strong>
+                        {aiCount} {aiCount === 1 ? "invoice" : "invoices"} made by AI
+                    </strong>{" "}
+                    {aiCount === 1 ? "waits" : "wait"} for your approval
+                </AiBanner>
             )}
 
             {tab === "archive" && business && (
@@ -538,10 +543,10 @@ export default function Invoices() {
             )}
 
             {tab !== "archive" && rows.length > 0 && (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white px-5 shadow-sm">
                     <table className="w-full min-w-[760px] text-sm">
                         <thead>
-                            <tr className="border-b-2 border-slate-200 text-left text-slate-700">
+                            <tr className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase">
                                 <th className="py-3 pr-3 font-semibold">Status</th>
                                 {tab === "unpaid" && <th className="py-3 pr-3 font-semibold">Due</th>}
                                 <th className="py-3 pr-3 font-semibold">Date</th>
@@ -578,10 +583,15 @@ export default function Invoices() {
                                             </td>
                                         )}
                                         <td className="py-3.5 pr-3 text-slate-700">{formatDate(inv.issue_date)}</td>
-                                        <td className="py-3.5 pr-3 font-medium text-slate-900">
+                                        <td className="py-3.5 pr-3 font-semibold text-slate-900">
                                             {inv.invoice_number}
                                         </td>
-                                        <td className="max-w-56 truncate py-3.5 pr-3 text-slate-900">{customerName(inv.customer_id)}</td>
+                                        <td className="max-w-60 py-3 pr-3 text-slate-900">
+                                            <span className="flex items-center gap-2.5">
+                                                <Avatar name={customerName(inv.customer_id)} className="size-8 text-[11px]" />
+                                                <span className="truncate font-medium">{customerName(inv.customer_id)}</span>
+                                            </span>
+                                        </td>
                                         {tab !== "unpaid" && (
                                             <td className="py-3.5 pr-3 text-right tabular-nums">{formatCurrency(inv.total, inv.currency ?? "INR")}</td>
                                         )}
@@ -683,38 +693,44 @@ function SummaryStrip({
             </>
         )
     }
+    const count = (n: number) => `${n} invoice${n === 1 ? "" : "s"}`
     return (
-        <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-                <Stat label="Overdue" hint={summary ? `${summary.overdue_count} invoice${summary.overdue_count === 1 ? "" : "s"}` : undefined}>
-                    {money(summary?.overdue)}
-                </Stat>
-                <Stat
-                    label="Due Within Next 30 Days"
-                    hint={summary ? `${summary.due_next_30_days_count} invoice${summary.due_next_30_days_count === 1 ? "" : "s"}` : undefined}
-                >
-                    {money(summary?.due_next_30_days)}
-                </Stat>
-                <Stat label="Average Time To Get Paid" hint="Invoices paid in the last 12 months">
-                    {loading || !summary ? (
-                        <span className="text-slate-300">—</span>
-                    ) : (
-                        <>
-                            {summary.average_days_to_pay ?? 0}
-                            <span className="ml-1 text-sm font-normal text-slate-600">days</span>
-                        </>
-                    )}
-                </Stat>
-                <Stat label="Upcoming Payout" align="end">
-                    <span
-                        className="cursor-help border-b-2 border-dotted border-slate-500"
-                        title="Payouts appear here once online payments are turned on."
-                    >
-                        None
-                    </span>
-                </Stat>
+        <section>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard icon={<TriangleAlert />} tone="red" label="Overdue" value={money(summary?.overdue)} hint={summary ? count(summary.overdue_count) : undefined} />
+                <StatCard
+                    icon={<IndianRupee />}
+                    tone="blue"
+                    label="Due in the next 30 days"
+                    value={money(summary?.due_next_30_days)}
+                    hint={summary ? count(summary.due_next_30_days_count) : undefined}
+                />
+                <StatCard
+                    icon={<Clock />}
+                    tone="amber"
+                    label="Average time to get paid"
+                    value={
+                        loading || !summary ? (
+                            <span className="text-slate-300">—</span>
+                        ) : (
+                            <>
+                                {summary.average_days_to_pay ?? 0}
+                                <span className="ml-1 text-sm font-normal text-slate-600">days</span>
+                            </>
+                        )
+                    }
+                    hint="Invoices paid in the last 12 months"
+                />
+                <StatCard
+                    icon={<Wallet />}
+                    tone="slate"
+                    label="Upcoming payout"
+                    title="Payouts appear here once online payments are turned on."
+                    value={<span className="cursor-help border-b-2 border-dotted border-slate-400">None</span>}
+                    hint="Online payments coming soon"
+                />
             </div>
-            <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-2 text-sm text-slate-600">
                     Last updated {updatedAt ? timeAgo(updatedAt) : "—"}.
                     <button type="button" onClick={onRefresh} aria-label="Refresh" className="text-blue-700 hover:text-blue-800">
@@ -736,25 +752,6 @@ function SummaryStrip({
                 </div>
             </div>
         </section>
-    )
-}
-
-function Stat({
-    label,
-    hint,
-    align,
-    children,
-}: {
-    label: string
-    hint?: string
-    align?: "end"
-    children: ReactNode
-}) {
-    return (
-        <div className={cn(align === "end" && "lg:text-right")} title={hint}>
-            <div className="mb-2 text-sm font-semibold text-slate-700">{label}</div>
-            <div className="text-2xl font-medium tabular-nums text-slate-900 sm:text-3xl">{children}</div>
-        </div>
     )
 }
 
@@ -827,13 +824,18 @@ function TabButton({ active, onClick, label, count }: { active: boolean; onClick
             aria-selected={active}
             onClick={onClick}
             className={cn(
-                "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-base whitespace-nowrap transition-colors sm:px-5",
-                active ? "bg-white font-semibold text-blue-950 shadow-sm" : "text-blue-900 hover:bg-blue-100"
+                "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors sm:px-4",
+                active ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900"
             )}
         >
             {label}
             {count !== undefined && (
-                <span className="flex min-w-6 items-center justify-center rounded-full border border-blue-900 px-1.5 text-xs font-semibold">
+                <span
+                    className={cn(
+                        "flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold",
+                        active ? "bg-blue-100 text-blue-800" : "bg-slate-300/60 text-slate-700"
+                    )}
+                >
                     {count}
                 </span>
             )}

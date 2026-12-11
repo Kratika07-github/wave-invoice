@@ -45,6 +45,7 @@ def _start(d: date | None):
 @router.get("")
 def list_activity(
     who: str = "",
+    user: uuid.UUID | None = None,
     area: str = "",
     q: str = "",
     since: date | None = None,
@@ -62,6 +63,8 @@ def list_activity(
     rows = db.query(ActivityLog).filter(ActivityLog.business_id == business.id)
     if who:
         rows = rows.filter(ActivityLog.actor == who)
+    if user:  # one person's actions (Settings -> Team -> a member)
+        rows = rows.filter(ActivityLog.actor == "you", ActivityLog.user_id == user)
     if area:
         rows = rows.filter(ActivityLog.area == area)
     if lo:
@@ -72,7 +75,7 @@ def list_activity(
         rows = rows.filter(ActivityLog.title.ilike(term))
     logged = rows.order_by(ActivityLog.at.desc()).limit(want).all()
 
-    events = [e for e, (w, a) in OUTSIDE.items() if (not who or who == w) and (not area or area == a)]
+    events = [] if user else [e for e, (w, a) in OUTSIDE.items() if (not who or who == w) and (not area or area == a)]
     outside = []
     if events:
         nq = db.query(Notification).filter(Notification.business_id == business.id, Notification.event.in_(events))

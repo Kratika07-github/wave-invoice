@@ -55,7 +55,7 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
+    --primary: oklch(0.546 0.245 262.88);
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
@@ -66,7 +66,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --ring: oklch(0.707 0.165 254.62);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -276,3 +276,34 @@
 .notif-toast { animation: notif-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
 @keyframes notif-in { from { opacity: 0; transform: translateX(16px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .notif-toast { animation: none; } }
+
+/* Landing page (/welcome) */
+.lp-wave-stand { transform-origin: 13.8% 83.3%; animation: lp-wave 6s ease-in-out 1s infinite; }
+.lp-wave-hi { transform-origin: 11% 83.7%; animation: lp-wave 6s ease-in-out 1.5s infinite; }
+.lp-float { animation: lp-float 6s ease-in-out infinite; }
+.lp-rise { animation: lp-rise 0.45s ease-out both; }
+.lp-dot { animation: lp-dot 1.2s infinite; }
+.lp-bar { width: 0; animation: lp-bar 3.5s ease-out infinite; }
+.lp-live { animation: lp-live 2s infinite; }
+.lp-marquee { animation: lp-marquee 32s linear infinite; }
+@keyframes lp-wave {
+    0%, 26%, 100% { transform: rotate(0); } 5% { transform: rotate(-9deg); } 10% { transform: rotate(7deg); }
+    15% { transform: rotate(-7deg); } 20% { transform: rotate(4deg); }
+}
+@keyframes lp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes lp-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@keyframes lp-bar { 0% { width: 0; } 60%, 100% { width: 100%; } }
+@keyframes lp-live { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); } 70% { box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); } 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); } }
+@keyframes lp-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+    .lp-wave-stand, .lp-wave-hi, .lp-float, .lp-rise, .lp-dot, .lp-live, .lp-marquee { animation: none; }
+    .lp-bar { animation: none; width: 100%; }
+}
+
+/* Sign-in / sign-up pages: preview bars growing in */
+.auth-grow { transform-origin: 50% 100%; animation: auth-grow 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes auth-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+    .auth-grow { animation: none; }
+}

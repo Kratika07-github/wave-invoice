@@ -833,9 +833,9 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
 
     const Noun = cfg.noun.charAt(0).toUpperCase() + cfg.noun.slice(1)
     const backLink = (
-        <Link to={cfg.listPath} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+        <Link to={cfg.listPath} className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-slate-500 hover:text-slate-800">
             <ArrowLeft className="size-4" />
-            Back To {cfg.listLabel}
+            {cfg.listLabel}
         </Link>
     )
     const heading = isEdit
@@ -847,8 +847,8 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         return (
             <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
                 {backLink}
-                <h1 className="mb-8 text-3xl font-semibold text-slate-900 sm:text-4xl">{heading}</h1>
-                <div role="tablist" aria-label="How To Fill This Invoice" className="mb-6 inline-flex rounded-xl bg-blue-50 p-1">
+                <h1 className="mb-8 text-3xl font-bold tracking-tight text-slate-900">{heading}</h1>
+                <div role="tablist" aria-label="How To Fill This Invoice" className="mb-6 inline-flex rounded-xl bg-slate-200/60 p-1">
                     <ModeTab active={false} onClick={() => setFillMode("manual")}>
                         <PenLine className="size-4" /> Manual
                     </ModeTab>
@@ -869,13 +869,20 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
         <FieldSourcesContext.Provider value={{ sources, open: setSourceOpen }}>
         <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-24 pb-16">
             {backLink}
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">{heading}</h1>
-                <div className="flex items-center gap-3">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">{heading}</h1>
+                    {isEdit && docQ.data?.status && (
+                        <span className="inline-flex h-6.5 items-center rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 capitalize">
+                            {String(docQ.data.status).replace(/_/g, " ")}
+                        </span>
+                    )}
+                </div>
+                <div className="flex items-center gap-2.5">
                     <button
                         type="button"
                         onClick={() => setPreviewOpen(true)}
-                        className="rounded-full border-2 border-blue-600 px-6 py-2.5 text-lg font-semibold text-blue-700 hover:bg-blue-50"
+                        className="h-11 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                     >
                         Preview
                     </button>
@@ -979,7 +986,7 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                 summaryPlaceholder={cfg.summaryPlaceholder}
             />
 
-            <section className="mb-8 rounded-xl bg-white shadow-[0_2px_24px_rgba(15,23,42,0.10)]">
+            <section className="mb-8 rounded-2xl border border-slate-200 bg-white shadow-sm">
                 {/* Customer + meta */}
                 <div className="flex flex-col gap-8 p-6 md:flex-row md:justify-between">
                     <div className="w-full md:max-w-md">
@@ -1302,11 +1309,11 @@ export function DocumentForm({ kind }: { kind: DocKind }) {
                 }
             />
 
-            <div className="flex justify-end gap-3">
+            <div className="sticky bottom-4 z-20 flex justify-end gap-2.5 rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-lg backdrop-blur print:hidden">
                 <button
                     type="button"
                     onClick={() => setPreviewOpen(true)}
-                    className="rounded-full border-2 border-blue-600 px-6 py-2.5 text-lg font-semibold text-blue-700 hover:bg-blue-50"
+                    className="h-11 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                     Preview
                 </button>
@@ -1388,12 +1395,12 @@ function TotalRow({ label, value, strong }: { label: string; value: string; stro
 
 function SaveButton({ saving, onSave, isEdit }: { saving: boolean; onSave: (after: "view" | "another") => void; isEdit: boolean }) {
     return (
-        <div className="inline-flex overflow-hidden rounded-full bg-blue-600 text-white shadow-sm">
+        <div className="inline-flex h-11 overflow-hidden rounded-xl bg-blue-600 text-white shadow-sm">
             <button
                 type="button"
                 disabled={saving}
                 onClick={() => onSave("view")}
-                className="px-7 py-3 text-lg font-semibold transition-colors hover:bg-blue-700 disabled:opacity-60"
+                className="px-5 text-sm font-semibold transition-colors hover:bg-blue-700 disabled:opacity-60"
             >
                 {saving ? "Saving..." : isEdit ? "Save" : "Save And Continue"}
             </button>
@@ -1420,8 +1427,8 @@ function ModeTab({ active, onClick, children }: { active: boolean; onClick: () =
             aria-selected={active}
             onClick={onClick}
             className={cn(
-                "flex items-center gap-2 rounded-lg px-5 py-2 text-base transition-colors",
-                active ? "bg-white font-semibold text-blue-950 shadow-sm" : "text-blue-900 hover:bg-blue-100"
+                "flex items-center gap-2 rounded-lg px-4 py-2 text-sm transition-colors",
+                active ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900"
             )}
         >
             {children}

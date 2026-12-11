@@ -151,10 +151,10 @@ export function ArchivedInvoices({
                     )}
                 </div>
             ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white px-5 shadow-sm">
                     <table className="w-full min-w-[900px] text-sm">
                         <thead>
-                            <tr className="border-b-2 border-slate-200 text-left text-slate-700">
+                            <tr className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase">
                                 <th className="py-3 pr-3 font-semibold">Status</th>
                                 <th className="py-3 pr-3 font-semibold">Date</th>
                                 <th className="py-3 pr-3 font-semibold">Number</th>

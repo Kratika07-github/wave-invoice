@@ -4,6 +4,22 @@ import { cn } from "@/lib/utils"
 // One color map covering every status string used across Invoice, Bill, and
 // RecurringInvoice statuses. Add new statuses here only — never re-implement
 // badge styling in a page component.
+const DOT: Record<string, string> = {
+    draft: "bg-slate-400",
+    sent: "bg-blue-500",
+    viewed: "bg-indigo-500",
+    partially_paid: "bg-amber-500",
+    paid: "bg-green-500",
+    overdue: "bg-red-500",
+    void: "bg-red-400",
+    unpaid: "bg-blue-500",
+    accepted: "bg-green-500",
+    declined: "bg-red-500",
+    active: "bg-green-500",
+    paused: "bg-amber-500",
+    converted: "bg-violet-500",
+}
+
 const STATUS_STYLES: Record<string, string> = {
     draft: "bg-slate-100 text-slate-600 border-slate-200",
     sent: "bg-blue-50 text-blue-700 border-blue-200",
@@ -32,7 +48,8 @@ function toLabel(status: string): string {
 export function StatusBadge({ status }: { status: string }) {
     const style = STATUS_STYLES[status] ?? "bg-slate-100 text-slate-600 border-slate-200"
     return (
-        <Badge variant="outline" className={cn("font-normal", style)}>
+        <Badge variant="outline" className={cn(style)}>
+            <span className={cn("size-1.5 rounded-full", DOT[status] ?? "bg-slate-400")} aria-hidden />
             {toLabel(status)}
         </Badge>
     )

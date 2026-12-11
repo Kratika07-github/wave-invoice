@@ -1,11 +1,17 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+// framed (default): a white card with a soft header row, as on list pages.
+// framed={false}: a bare table (e.g. inside a form).
+function Table({ className, framed = true, ...props }: React.ComponentProps<"table"> & { framed?: boolean }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={
+        framed
+          ? "relative w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm [&_tbody_tr:hover]:bg-blue-50/40 [&_td]:px-4 [&_td]:py-3 [&_th]:h-11 [&_th]:bg-slate-50/80 [&_th]:px-4 [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-slate-500 [&_th]:uppercase"
+          : "relative w-full overflow-x-auto"
+      }
     >
       <table
         data-slot="table"

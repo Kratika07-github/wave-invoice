@@ -1,5 +1,12 @@
 import { Routes, Route } from "react-router-dom"
 import Login from "@/pages/Login"
+import Landing from "@/pages/Landing"
+import Signup from "@/pages/Signup"
+import Setup from "@/pages/Setup"
+import Join from "@/pages/Join"
+import Team from "@/pages/Team"
+import MemberActivity from "@/pages/MemberActivity"
+import Admin from "@/pages/Admin"
 import Dashboard from "@/pages/Dashboard"
 import Customers from "@/pages/Customers"
 import CustomerDetail from "@/pages/CustomerDetail"
@@ -29,7 +36,13 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/welcome" element={<Landing />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/join/:token" element={<Join />} />
       <Route element={<ProtectedRoute />}>
+        {/* full-page screens without the sidebar */}
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/admin" element={<Admin />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<Dashboard />} />
 
@@ -50,6 +63,8 @@ function App() {
 
           <Route path="/sales/bill-from-timesheets" element={<BillFromTimesheets />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/settings/team/:userId" element={<MemberActivity />} />
+          <Route path="/settings/team" element={<Team />} />
           <Route path="/sales/documents" element={<Documents />} />
           <Route path="/sales/customer-statements" element={<CustomerStatements />} />
           <Route path="/sales/customers/:id" element={<CustomerDetail />} />

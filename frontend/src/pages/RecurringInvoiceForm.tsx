@@ -109,7 +109,7 @@ export default function RecurringInvoiceForm() {
 
     return (
         <div>
-            <h1 className="text-3xl font-serif mb-6">New Recurring Invoice</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-6">New Recurring Invoice</h1>
 
             <FormProvider {...form}>
                 <form

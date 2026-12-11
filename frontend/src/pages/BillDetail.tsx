@@ -134,7 +134,7 @@ export default function BillDetail() {
 
             <div className="flex items-start justify-between mb-6">
                 <div>
-                    <h1 className="text-3xl font-serif mb-2">{bill.bill_number}</h1>
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">{bill.bill_number}</h1>
                     <StatusBadge status={bill.status} />
                 </div>
                 {nextStatuses.length > 0 && (

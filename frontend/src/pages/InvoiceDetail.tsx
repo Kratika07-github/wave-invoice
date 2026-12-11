@@ -136,16 +136,16 @@ export default function InvoiceDetail() {
     }
 
     return (
-        <div className="mx-auto max-w-5xl pb-16">
-            <Link to="/sales/invoices" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+        <div className="mx-auto max-w-6xl pb-16">
+            <Link to="/sales/invoices" className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-slate-500 hover:text-slate-800">
                 <ArrowLeft className="size-4" />
-                Back To Invoices
+                Invoices
             </Link>
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-3">
-                        <h1 className="text-3xl font-semibold text-slate-900">Invoice #{invoice.invoice_number}</h1>
+                        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Invoice #{invoice.invoice_number}</h1>
                         <StatusBadge status={invoice.status} />
                     </div>
                     {!isVoid && <EmailedLine history={emailsQ.data?.history} />}
@@ -218,13 +218,8 @@ export default function InvoiceDetail() {
 
             <AiApprovalPanel businessId={business.id} invoiceId={invoice.id} status={invoice.status} fill={invoice.fill_source} reviewCount={invoice.review_fields?.length ?? 0} onApproved={() => setEmailOpen(true)} />
 
-            <div className="mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-4">
-                <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
-                <Fact label="Amount Due" value={isVoid ? "— (void)" : formatCurrency(invoice.amount_due, cur)} />
-                <Fact label="Due On" value={formatDate(invoice.due_date)} />
-                <Fact label="Total" value={formatCurrency(invoice.total, cur)} />
-            </div>
-
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0">
             {/* The invoice as the customer sees it (same component as the editor's Preview) */}
             <div className="relative mb-8">
                 {isVoid && (
@@ -248,7 +243,7 @@ export default function InvoiceDetail() {
             </div>
 
             {(invoice.tags.length > 0 || (attachmentsQ.data?.length ?? 0) > 0) && (
-                <div className="mb-8 grid gap-6 sm:grid-cols-2">
+                <div className="mb-8 grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2">
                     {invoice.tags.length > 0 && (
                         <div>
                             <h3 className="mb-2 font-semibold text-slate-900">Tags</h3>
@@ -287,22 +282,64 @@ export default function InvoiceDetail() {
                 </div>
             )}
 
-            {paymentsQ.data && paymentsQ.data.length > 0 && (
-                <div>
-                    <h2 className="mb-3 text-lg font-semibold">Payment History</h2>
-                    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                        {paymentsQ.data.map((p) => (
-                            <li key={p.id} className="flex justify-between px-4 py-3 text-sm">
-                                <span>
-                                    {formatDate(p.payment_date)} — {p.method.replace("_", " ")}
-                                    {p.reference ? ` (${p.reference})` : ""}
-                                </span>
-                                <span className="font-medium tabular-nums">{formatCurrency(p.amount, cur)}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
+            </div>
+
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-6">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="text-[13px] text-slate-500">Amount due</div>
+                    <div className="mt-0.5 text-[28px] font-extrabold tracking-tight tabular-nums text-slate-900">
+                        {isVoid ? "— (void)" : formatCurrency(invoice.amount_due, cur)}
+                    </div>
+                    {!isVoid && Number(invoice.total) > 0 && (
+                        <div className="mt-3">
+                            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                    className="h-full rounded-full bg-green-500"
+                                    style={{ width: `${Math.min(100, Math.max(0, ((Number(invoice.total) - Number(invoice.amount_due)) / Number(invoice.total)) * 100))}%` }}
+                                />
+                            </div>
+                            <div className="mt-1.5 text-xs text-slate-500">
+                                {formatCurrency(String(Math.max(0, Number(invoice.total) - Number(invoice.amount_due))), cur)} paid of {formatCurrency(invoice.total, cur)}
+                            </div>
+                        </div>
+                    )}
+                    <dl className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4 text-sm">
+                        <Fact label="Customer" value={customer ? customer.company || customer.name : "—"} />
+                        <Fact label="Issued" value={formatDate(invoice.issue_date)} />
+                        <Fact label="Due on" value={formatDate(invoice.due_date)} />
+                        <Fact label="Total" value={formatCurrency(invoice.total, cur)} />
+                    </dl>
+                    {canPay && (
+                        <Button className="mt-4 w-full" onClick={() => openPayment(true)}>
+                            Record A Payment
+                        </Button>
+                    )}
+                </section>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 className="mb-3 text-base font-bold text-slate-900">Payment history</h2>
+                    {paymentsQ.data && paymentsQ.data.length > 0 ? (
+                        <ol className="relative flex flex-col gap-4 border-l-2 border-slate-100 pl-4">
+                            {paymentsQ.data.map((p) => (
+                                <li key={p.id} className="relative text-sm">
+                                    <span className="absolute top-1 -left-[23px] size-3 rounded-full border-2 border-white bg-green-500" />
+                                    <div className="flex justify-between gap-3">
+                                        <span className="font-semibold text-slate-900">{formatDate(p.payment_date)}</span>
+                                        <span className="font-semibold tabular-nums text-green-700">{formatCurrency(p.amount, cur)}</span>
+                                    </div>
+                                    <div className="text-xs text-slate-500 capitalize">
+                                        {p.method.replace("_", " ")}
+                                        {p.reference ? ` · ${p.reference}` : ""}
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <p className="text-sm text-slate-500">No payments recorded yet.</p>
+                    )}
+                </section>
+            </aside>
+            </div>
 
             <EmailInvoiceDialog open={emailOpen} onOpenChange={setEmailOpen} base={base} invoiceId={invoice.id} />
             <VoidInvoiceDialog
@@ -370,9 +407,9 @@ export default function InvoiceDetail() {
 
 function Fact({ label, value }: { label: string; value: string }) {
     return (
-        <div>
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
-            <p className="mt-1 truncate text-lg font-medium text-slate-900">{value}</p>
+        <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="truncate text-right font-medium text-slate-900">{value}</dd>
         </div>
     )
 }

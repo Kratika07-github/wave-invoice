@@ -10,8 +10,17 @@ from app.db.session import Base
 
 
 class BusinessRole(str, Enum):
+    """What a person may do in a business (Settings -> Team):
+    owner: everything; there is one, and nobody can remove or change them.
+    admin: everything, including the team, except touching the owner.
+    accountant: invoices, customers, payments, documents, AI billing; not the team.
+    viewer: can look at everything, can't change anything.
+    employee: older name, treated like accountant."""
+
     OWNER = "owner"
+    ADMIN = "admin"
     ACCOUNTANT = "accountant"
+    VIEWER = "viewer"
     EMPLOYEE = "employee"
 
 
@@ -24,6 +33,11 @@ class Business(Base):
     address: Mapped[str] = mapped_column(String(500), nullable=True)
     email: Mapped[str] = mapped_column(String(255), nullable=True)
     phone: Mapped[str] = mapped_column(String(50), nullable=True)
+    # Tax number printed under the business details on invoices (when set)
+    gstin: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Paused by the platform admin: nobody can open it until restored
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Home currency — reports and dashboards are shown in this (Phase 7).
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     # Other names the business trades under. The Documents page never files a
@@ -57,6 +71,8 @@ class BusinessMember(Base):
         UUID(as_uuid=True), ForeignKey("businesses.id"), nullable=False
     )
     role: Mapped[BusinessRole] = mapped_column(default=BusinessRole.OWNER)
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True,
+                                                       default=lambda: datetime.now(timezone.utc))
 
     user: Mapped["User"] = relationship(back_populates="memberships")
     business: Mapped["Business"] = relationship(back_populates="members")

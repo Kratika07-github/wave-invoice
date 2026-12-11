@@ -115,6 +115,8 @@ def _render(invoice, business, customer, kind: str) -> bytes:
     for line in (business.address, business.phone, business.email):
         if line:
             right.append(_p(line, st["right"]))
+    if getattr(business, "gstin", None):
+        right.append(_p(f"GSTIN: {business.gstin}", st["right"]))
     header = Table([[_logo(getattr(business, "logo_url", None)) or "", right]], colWidths=[width * 0.45, width * 0.55])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
     el += [header, Spacer(1, 6 * mm)]

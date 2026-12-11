@@ -20,5 +20,6 @@ from app.models import receipt  # noqa: F401
 from app.models import recurring_invoice  # noqa: F401
 from app.models import reminder  # noqa: F401
 from app.models import sales_tax  # noqa: F401
+from app.models import team  # noqa: F401
 from app.models import user  # noqa: F401
 from app.models import vendor  # noqa: F401

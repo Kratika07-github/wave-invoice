@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     reminders_timezone: str = "Asia/Kolkata"
     reminders_hour: int = 9
 
+    # Platform admin (/admin): emails, comma separated, that may see every
+    # business's counts (never their invoices or customers) and pause accounts.
+    platform_admin_emails: str = ""
+
     # CORS
     frontend_origin: str = "http://localhost:5173"
 

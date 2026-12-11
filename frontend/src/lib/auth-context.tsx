@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
-import { api, getToken } from "./api"
-import { API_URL, TOKEN_KEY } from "./config"
+import { api, apiSend, clearToken, getToken, saveToken } from "./api"
+import { API_URL } from "./config"
 import { queryClient } from "./query-client"
 
 export type CurrentUser = {
@@ -10,12 +10,14 @@ export type CurrentUser = {
     is_active: boolean
     has_photo?: boolean
     photo_version?: number | null
+    /** may open the platform admin page (/admin) */
+    is_platform_admin?: boolean
 }
 
 type AuthContextValue = {
     isAuthenticated: boolean
     user: CurrentUser | null
-    login: (email: string, password: string) => Promise<void>
+    login: (email: string, password: string, remember?: boolean) => Promise<void>
     signup: (email: string, password: string, fullName?: string) => Promise<void>
     logout: () => void
     /** Load the signed-in user again (e.g. after changing the profile photo). */
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }, [isAuthenticated])
 
-    const login = useCallback(async (email: string, password: string) => {
+    const login = useCallback(async (email: string, password: string, remember = true) => {
         // FastAPI's OAuth2PasswordRequestForm expects form-encoded "username",
         // even though the identifier is the user's email.
         const form = new URLSearchParams()
@@ -65,21 +67,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             body: form,
         })
         if (!response.ok) {
-            // The status tells the Sign In page "wrong password" (4xx) from "server trouble" (5xx).
-            throw Object.assign(new Error("Login failed"), { status: response.status })
+            // The status tells the Sign In page "wrong password" (4xx) from "server trouble" (5xx);
+            // the message is the server's own ("Too many wrong passwords…", "This account has been paused…").
+            let detail = "Login failed"
+            try {
+                const body = await response.json()
+                if (typeof body?.detail === "string") detail = body.detail
+            } catch {
+                /* not JSON */
+            }
+            throw Object.assign(new Error(detail), { status: response.status })
         }
         const data: { access_token: string; token_type: string } = await response.json()
-        localStorage.setItem(TOKEN_KEY, data.access_token)
+        saveToken(data.access_token, remember)
         queryClient.clear() // never show the previous user's cached data
         setIsAuthenticated(true)
     }, [])
 
     const signup = useCallback(
         async (email: string, password: string, fullName?: string) => {
-            const { error } = await api.POST("/api/auth/signup", {
-                body: { email, password, full_name: fullName ?? null },
-            })
-            if (error) throw new Error("Signup failed")
+            // apiSend throws the server's own message ("Email already registered",
+            // "Password needs at least one letter and one number").
+            await apiSend("POST", "/api/auth/signup", { email, password, full_name: fullName ?? null })
             await login(email, password)
         },
         [login]
@@ -91,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [])
 
     const logout = useCallback(() => {
-        localStorage.removeItem(TOKEN_KEY)
+        clearToken()
         queryClient.clear()
         setIsAuthenticated(false)
     }, [])

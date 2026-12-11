@@ -27,9 +27,10 @@ export default function Notifications() {
         setParams(next, { replace: true })
     }
     return (
-        <div className="mx-auto max-w-3xl">
-            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Notifications</h1>
-            <div role="tablist" aria-label="Notifications or all activity" className="mt-4 mb-5 flex gap-6 border-b border-slate-200 text-sm">
+        <div className="mx-auto max-w-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Notifications</h1>
+            <p className="mt-1.5 text-sm text-slate-500">What customers, your mailbox and the AI did</p>
+            <div role="tablist" aria-label="Notifications or all activity" className="mt-5 mb-5 inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 text-sm">
                 {(
                     [
                         ["notifications", "Notifications"],
@@ -43,8 +44,8 @@ export default function Notifications() {
                         aria-selected={tab === k}
                         onClick={() => pick(k)}
                         className={cn(
-                            "-mb-px flex items-center gap-1.5 border-b-2 pb-2 font-medium",
-                            tab === k ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
+                            "flex items-center gap-1.5 rounded-lg px-4 py-2",
+                            tab === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900"
                         )}
                     >
                         {l}
@@ -84,7 +85,7 @@ function NotificationList() {
                         type="button"
                         onClick={() => markAll.mutate()}
                         disabled={markAll.isPending}
-                        className="flex items-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                        className="flex h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                     >
                         <CheckCheck className="size-4" />
                         Mark all read
@@ -101,8 +102,8 @@ function NotificationList() {
                         aria-selected={group === g.id}
                         onClick={() => setGroup(g.id)}
                         className={cn(
-                            "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
-                            group === g.id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            "h-9 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                            group === g.id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                         )}
                     >
                         {g.label}
@@ -111,7 +112,7 @@ function NotificationList() {
                 ))}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 {feedQ.isLoading && <p className="px-4 py-10 text-center text-sm text-slate-500">Loading…</p>}
                 {feedQ.isError && (
                     <p className="px-4 py-10 text-center text-sm text-red-600">Couldn't load notifications. Try again.</p>
@@ -123,7 +124,8 @@ function NotificationList() {
                 )}
                 <ul className="divide-y divide-slate-100">
                     {items.map((n) => (
-                        <li key={n.id} className={cn("flex items-center gap-2 pr-3", !n.read_at && "bg-blue-50/50")}>
+                        <li key={n.id} className={cn("relative flex items-center gap-2 pr-3", !n.read_at && "bg-blue-50/50")}>
+                            {!n.read_at && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-blue-600" />}
                             <button
                                 type="button"
                                 onClick={() => open(n)}

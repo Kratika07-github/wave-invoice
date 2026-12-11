@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Archive, CircleAlert, CircleCheck, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleAlert, Upload, UserPlus, X } from "lucide-react"
+import { Archive, CircleAlert, CircleCheck, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleAlert, Upload, UserPlus, Users, X } from "lucide-react"
 import { apiDownload, apiGet, apiSend, apiUploadMany } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { ACCEPTED_FILES, DOC_TYPES, type DocType } from "@/lib/customer-documents"
 import { formatDate } from "@/lib/format"
 import type { CustomerLite } from "@/lib/invoice-types"
 import { cn } from "@/lib/utils"
+import { StatCard } from "@/components/page-kit"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { BillingDetailsDialog } from "@/components/documents/BillingDetailsDialog"
 import { ByCustomer } from "@/components/documents/ByCustomer"
@@ -50,6 +51,14 @@ const FILTERS: { key: "needs" | "new"; one: string; many: string; match: (d: Inb
     { key: "new", one: "1 is from a new customer", many: "are from new customers", match: (d) => d.state === "new_customer" },
 ]
 type View = "all" | "customer"
+const TYPE_TINT: Record<string, string> = {
+    msa: "bg-slate-100 text-slate-700",
+    sow: "bg-indigo-100 text-indigo-700",
+    po: "bg-blue-100 text-blue-700",
+    timesheet: "bg-violet-100 text-violet-700",
+    rate_card: "bg-green-100 text-green-700",
+    other: "bg-amber-100 text-amber-700",
+}
 
 export default function Documents() {
     const { business } = useBusiness()
@@ -157,8 +166,8 @@ export default function Documents() {
 
     return (
         <div className="mx-auto max-w-5xl pb-24">
-            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Documents</h1>
-            <p className="mt-2 max-w-3xl text-slate-600">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Documents</h1>
+            <p className="mt-2 max-w-3xl text-sm text-slate-500">
                 Upload MSAs, SOWs / work orders and POs for all your customers at once. Each one is read and filed under its customer. Anything
                 unclear waits here for you. Timesheets go on{" "}
                 <Link to="/sales/bill-from-timesheets" className="font-semibold text-blue-700 hover:underline">
@@ -166,6 +175,20 @@ export default function Documents() {
                 </Link>
                 .
             </p>
+
+            {docs.length > 0 && (
+                <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <StatCard icon={<FileText />} tone="blue" label="Documents" value={docs.length} hint="uploaded so far" />
+                    <StatCard icon={<Users />} tone="green" label="Customers with files" value={filedCount} hint="filed under a customer" />
+                    <StatCard
+                        icon={<TriangleAlert />}
+                        tone={counts.needs + counts.new > 0 ? "amber" : "slate"}
+                        label="Waiting for you"
+                        value={counts.needs + counts.new}
+                        hint={counts.needs + counts.new > 0 ? "to check or file" : "all filed"}
+                    />
+                </div>
+            )}
 
             {business && <CompanyNamesCard businessId={business.id} onSaved={refresh} />}
 
@@ -177,11 +200,17 @@ export default function Documents() {
                 onDragLeave={() => setDragging(false)}
                 onDrop={onDrop}
                 className={cn(
-                    "mt-6 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-8 text-center",
-                    dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 bg-white"
+                    "mt-6 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-9 text-center transition-colors",
+                    dragging ? "border-blue-500 bg-blue-50" : "border-blue-200 bg-white hover:border-blue-300"
                 )}
             >
-                {upload.isPending ? <LoaderCircle className="size-7 animate-spin text-blue-600" /> : <Upload className="size-7 text-slate-400" strokeWidth={1.5} />}
+                {upload.isPending ? (
+                    <LoaderCircle className="size-7 animate-spin text-blue-600" />
+                ) : (
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                        <Upload className="size-6" strokeWidth={1.75} />
+                    </span>
+                )}
                 <p className="font-medium text-slate-800">
                     Drag documents here or{" "}
                     <button type="button" onClick={() => inputRef.current?.click()} className="font-semibold text-blue-700 hover:underline">
@@ -199,7 +228,7 @@ export default function Documents() {
             )}
 
             {docs.length > 0 && (
-                <div role="tablist" aria-label="Documents View" className="mt-6 flex gap-6 border-b border-slate-200 text-sm">
+                <div role="tablist" aria-label="Documents View" className="mt-6 inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 text-sm">
                     {(
                         [
                             ["all", "All Documents", docs.length],
@@ -213,8 +242,8 @@ export default function Documents() {
                             aria-selected={view === key}
                             onClick={() => setView(key)}
                             className={cn(
-                                "-mb-px border-b-2 pb-2 font-medium",
-                                view === key ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
+                                "rounded-lg px-4 py-2",
+                                view === key ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900"
                             )}
                         >
                             {label} <span className="tabular-nums">({n})</span>
@@ -252,11 +281,13 @@ export default function Documents() {
             ) : shown.length === 0 ? (
                 <p className="mt-4 text-sm text-slate-500">Nothing here.</p>
             ) : (
-                <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm">
                     {shown.map((d) => (
-                        <li key={d.id} className="flex flex-col gap-2 px-4 py-3 text-sm md:flex-row md:items-center md:gap-3">
-                            <div className="flex min-w-0 flex-1 items-center gap-2">
-                                <FileText className="size-4 shrink-0 text-slate-500" />
+                        <li key={d.id} className="flex flex-col gap-2 px-4 py-3 text-sm hover:bg-slate-50/60 md:flex-row md:items-center md:gap-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", TYPE_TINT[d.doc_type] ?? "bg-slate-100 text-slate-600")}>
+                                    <FileText className="size-4" />
+                                </span>
                                 <button
                                     type="button"
                                     onClick={() => openFile(d.id, d.original_filename)}

@@ -151,6 +151,7 @@ export function DocumentView({ doc, business, logoVersion }: { doc: DocViewModel
                     {business.address && <p className="whitespace-pre-line">{business.address}</p>}
                     {business.phone && <p>{business.phone}</p>}
                     {business.email && <p>{business.email}</p>}
+                    {business.gstin && <p>GSTIN: {business.gstin}</p>}
                 </div>
             </header>
 

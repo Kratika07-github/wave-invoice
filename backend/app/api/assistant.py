@@ -133,6 +133,10 @@ def _ask(payload: AskIn, background: BackgroundTasks, db: Session, business: Bus
         return _act(None, {"text": text, "items": [], "buttons": []}, {**state, "misses": 0}, 3)
     if act:
         state.pop(LEARN_KEY, None)
+        if act == "action_confirm" and getattr(db.info.get("member_role"), "value", None) == "viewer":
+            return _act(act, {"text": "You have view-only access here, so I can't make changes for you. "
+                                      "Ask an Owner or Admin to change your role.", "items": [], "buttons": []},
+                        {**state, "misses": 0})
         if act == "action_confirm":
             reply = actions.confirm(db, business, user, action_id, background)
         else:

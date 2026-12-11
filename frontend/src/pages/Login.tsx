@@ -2,203 +2,199 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { ArrowRight, BookOpen, Check, Eye, EyeOff, Lock, TriangleAlert } from "lucide-react"
-import { useNavigate } from "react-router-dom"
+import { ArrowRight, History, IndianRupee, Lock, Sparkles } from "lucide-react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth } from "@/lib/auth"
 import { APP_NAME } from "@/lib/config"
+import { Brand, FieldError, FormAlert, PasswordInput, inputClass, safeNext } from "@/components/auth/AuthBits"
 
-const POINTS = [
-    "Timesheets From Email Turn Into Draft Invoices",
-    "Rates, Overtime And PO Numbers Filled In For You",
-    "Know Who Has Paid, Who Hasn't, And What's Overdue",
-]
+// Sign in (design "B"): the form on the left, what the app does on the right.
+// The right side shows no amounts or names: nobody is signed in yet, so any
+// numbers there would be made up. Real figures are on the dashboard.
 
-const RECENT = [
-    { number: "INV-0005", customer: "Brightline Tech", amount: "$22,712", status: "Sent", tone: "bg-blue-100 text-blue-700" },
-    { number: "INV-0004", customer: "Softcom Systems", amount: "$11,780", status: "Paid", tone: "bg-green-100 text-green-700" },
-]
-
-// What the Sign In form accepts. Messages show under each box.
 const signInSchema = z.object({
     email: z.string().trim().min(1, "Enter your email").email("Enter a valid email, e.g. name@company.com"),
     password: z.string().min(1, "Enter your password"),
 })
 type SignInValues = z.infer<typeof signInSchema>
 
-const FIELD = "h-12 w-full rounded-xl border-[1.5px] px-3.5 text-base outline-none focus:ring-4"
-function fieldClass(state: "error" | "ok" | "idle") {
-    if (state === "error") return `${FIELD} border-red-600 ring-4 ring-red-100 focus:ring-red-100`
-    if (state === "ok") return `${FIELD} border-green-600 focus:border-green-600 focus:ring-green-100`
-    return `${FIELD} border-slate-300 focus:border-blue-600 focus:ring-blue-100`
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-    if (!message) return null
-    return (
-        <p id={id} className="mt-1.5 flex items-center gap-1.5 text-sm text-red-700">
-            <TriangleAlert className="size-3.5 shrink-0" />
-            {message}
-        </p>
-    )
-}
+const BARS = [30, 45, 38, 55, 50, 62, 48, 70, 66, 92]
+const CHIPS = [
+    { icon: Sparkles, text: "Timesheets become invoices", cls: "bg-violet-100 text-violet-700" },
+    { icon: IndianRupee, text: "GST-ready invoices", cls: "bg-green-100 text-green-700" },
+    { icon: History, text: "Every change logged", cls: "bg-blue-100 text-blue-700" },
+]
 
 export default function Login() {
-    const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState<string | null>(null)
-
+    const [remember, setRemember] = useState(true)
     const { login } = useAuth()
     const navigate = useNavigate()
+    const [params] = useSearchParams()
+    const next = safeNext(params.get("next"))
 
     const {
         register,
         handleSubmit,
-        formState: { errors, touchedFields, isSubmitting },
+        formState: { errors, isSubmitting },
     } = useForm<SignInValues>({
         resolver: zodResolver(signInSchema),
-        mode: "onTouched", // check a box when you leave it, then again as you type
-        defaultValues: { email: "", password: "" },
+        mode: "onTouched",
+        defaultValues: { email: params.get("email") ?? "", password: "" },
     })
-
-    const stateOf = (name: keyof SignInValues) => (errors[name] ? "error" : touchedFields[name] ? "ok" : "idle")
 
     async function onSubmit(values: SignInValues) {
         setError(null)
         try {
-            await login(values.email, values.password)
-            navigate("/")
+            await login(values.email, values.password, remember)
+            // Always the home page (dashboard), except an invite link, which finishes joining the team.
+            navigate(next?.startsWith("/join/") ? next : "/", { replace: true })
         } catch (e) {
             const status = (e as { status?: number }).status
             if (status === undefined || status >= 500) {
                 setError("Can't reach the server. Check your internet or try again in a minute.")
+            } else if (status === 429 || status === 403) {
+                setError((e as Error).message) // too many tries / account paused
             } else {
                 setError("Incorrect email or password. Check both and try again.")
             }
         }
     }
     const clearServerError = () => error && setError(null)
+    const signupHref = `/signup${next ? `?next=${encodeURIComponent(next)}` : ""}`
 
     return (
-        <div className="flex min-h-screen bg-white text-slate-900">
-            {/* Left: what the app does (hidden on small screens) */}
-            <aside className="relative hidden w-[46%] flex-col overflow-hidden bg-gradient-to-br from-blue-900 via-blue-600 to-blue-500 px-14 py-12 text-white lg:flex">
-                <div className="flex items-center gap-2.5 text-2xl font-bold">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-white/20">
-                        <BookOpen className="size-5" />
-                    </span>
-                    {APP_NAME}
-                </div>
-                <div className="mt-24 max-w-md">
-                    <h1 className="text-5xl leading-tight font-bold">
-                        Timesheets In.
-                        <br />
-                        Invoices Out.
-                    </h1>
-                    <p className="mt-5 text-lg leading-relaxed text-white/85">
-                        Billing For IT Staffing Teams: From Consultant Hours To Paid Invoices, In One Place.
-                    </p>
-                    <ul className="mt-10 flex flex-col gap-4">
-                        {POINTS.map((p) => (
-                            <li key={p} className="flex items-start gap-3">
-                                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-white/20">
-                                    <Check className="size-3.5" />
+        <div className="flex min-h-screen flex-wrap bg-white text-slate-900">
+            <main className="flex min-h-screen flex-[1_1_480px] flex-col bg-slate-50 bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] [background-size:22px_22px] px-6 py-8 sm:px-12">
+                <Brand />
+                <div className="mx-auto my-auto flex w-full max-w-[440px] flex-col gap-4 py-8">
+                    <form
+                        onSubmit={handleSubmit(onSubmit)}
+                        noValidate
+                        className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-8"
+                    >
+                        <div>
+                            <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Good to see you again</h1>
+                            <p className="mt-1.5 text-[15px] text-slate-500">Sign in to see who owes you what.</p>
+                        </div>
+
+                        <div>
+                            <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                                Email
+                            </label>
+                            <input
+                                id="email"
+                                type="email"
+                                autoComplete="email"
+                                placeholder="you@company.com"
+                                aria-invalid={!!errors.email}
+                                aria-describedby={errors.email ? "email-error" : undefined}
+                                className={inputClass(!!errors.email)}
+                                {...register("email", { onChange: clearServerError })}
+                            />
+                            <FieldError id="email-error" message={errors.email?.message} />
+                        </div>
+
+                        <div>
+                            <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                                Password
+                            </label>
+                            <PasswordInput
+                                id="password"
+                                autoComplete="current-password"
+                                placeholder="Your password"
+                                invalid={!!errors.password || !!error}
+                                aria-invalid={!!errors.password}
+                                aria-describedby={errors.password ? "password-error" : undefined}
+                                {...register("password", { onChange: clearServerError })}
+                            />
+                            <FieldError id="password-error" message={errors.password?.message} />
+                        </div>
+
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+                            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-blue-600" />
+                            Keep me signed in on this device
+                        </label>
+
+                        {error && <FormAlert>{error}</FormAlert>}
+
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="flex h-13 items-center justify-center gap-2 rounded-xl bg-slate-900 text-base font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
+                        >
+                            {isSubmitting ? "Signing in…" : "Sign in"}
+                            {!isSubmitting && <ArrowRight className="size-4" />}
+                        </button>
+                        <p className="text-center text-sm text-slate-500">
+                            New to {APP_NAME}?{" "}
+                            <Link to={signupHref} className="font-bold text-blue-700 hover:underline">
+                                Create a free account →
+                            </Link>
+                        </p>
+                    </form>
+
+                    <ul className="grid grid-cols-3 gap-2.5">
+                        {CHIPS.map(({ icon: Icon, text, cls }) => (
+                            <li key={text} className="flex flex-col gap-1.5 rounded-2xl border border-slate-200 bg-white p-3">
+                                <span className={`flex size-8 items-center justify-center rounded-lg ${cls}`}>
+                                    <Icon className="size-4" />
                                 </span>
-                                {p}
+                                <span className="text-[13px] leading-snug font-semibold text-slate-800">{text}</span>
                             </li>
                         ))}
                     </ul>
                 </div>
-                <div className="pointer-events-none absolute right-14 bottom-16 w-80 -rotate-3 rounded-2xl bg-white p-4 text-sm text-slate-900 shadow-2xl">
-                    <div className="mb-1 font-semibold text-slate-500">Recent Invoices</div>
-                    {RECENT.map((r) => (
-                        <div key={r.number} className="flex items-center justify-between border-b border-slate-100 py-2.5 last:border-0">
-                            <div>
-                                <div className="font-semibold">{r.number}</div>
-                                <div className="text-slate-500">{r.customer}</div>
-                            </div>
-                            <div className="text-right">
-                                <div className="font-semibold">{r.amount}</div>
-                                <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${r.tone}`}>{r.status}</span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                <div className="pointer-events-none absolute -bottom-52 -left-36 size-[420px] rounded-full border-[60px]" style={{ borderColor: "rgba(255,255,255,0.06)" }} />
-            </aside>
-
-            {/* Right: sign-in form */}
-            <main className="flex flex-1 items-center justify-center px-6 py-12">
-                <div className="w-full max-w-[400px]">
-                    <div className="mb-10 flex items-center gap-2.5 text-2xl font-bold text-blue-900 lg:hidden">
-                        <span className="flex size-10 items-center justify-center rounded-xl bg-blue-600 text-white">
-                            <BookOpen className="size-5" />
-                        </span>
-                        {APP_NAME}
-                    </div>
-                    <h2 className="text-3xl font-bold">Welcome Back</h2>
-                    <p className="mt-2 mb-8 text-slate-500">Sign In To Continue Billing</p>
-
-                    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col">
-                        <label htmlFor="email" className="mb-1.5 text-sm font-semibold text-slate-700">
-                            Email
-                        </label>
-                        <input
-                            id="email"
-                            type="email"
-                            autoComplete="email"
-                            aria-invalid={!!errors.email}
-                            aria-describedby={errors.email ? "email-error" : undefined}
-                            className={fieldClass(stateOf("email"))}
-                            {...register("email", { onChange: clearServerError })}
-                        />
-                        <FieldError id="email-error" message={errors.email?.message} />
-
-                        <label htmlFor="password" className="mt-5 mb-1.5 text-sm font-semibold text-slate-700">
-                            Password
-                        </label>
-                        <div className="relative">
-                            <input
-                                id="password"
-                                type={showPassword ? "text" : "password"}
-                                autoComplete="current-password"
-                                aria-invalid={!!errors.password}
-                                aria-describedby={errors.password ? "password-error" : undefined}
-                                className={`${fieldClass(error ? "error" : stateOf("password"))} pr-12`}
-                                {...register("password", { onChange: clearServerError })}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword((v) => !v)}
-                                aria-label={showPassword ? "Hide password" : "Show password"}
-                                aria-pressed={showPassword}
-                                title={showPassword ? "Hide Password" : "Show Password"}
-                                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-500"
-                            >
-                                {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-                            </button>
-                        </div>
-                        <FieldError id="password-error" message={errors.password?.message} />
-
-                        {error && (
-                            <p className="mt-5 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800" role="alert">
-                                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                                {error}
-                            </p>
-                        )}
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-blue-600 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-                        >
-                            {isSubmitting ? "Signing In..." : "Sign In"}
-                            {!isSubmitting && <ArrowRight className="size-4" />}
-                        </button>
-                    </form>
-                    <p className="mt-7 flex items-center justify-center gap-1.5 text-sm text-slate-500">
-                        <Lock className="size-3.5" />
-                        Secure Sign In
-                    </p>
-                </div>
+                <p className="flex items-center gap-1.5 text-[13px] text-slate-400">
+                    <Lock className="size-3.5" />
+                    Mailbox passwords are stored encrypted · every change is logged
+                </p>
             </main>
+
+            <aside className="relative hidden min-h-screen flex-[1_1_520px] overflow-hidden bg-blue-600 p-12 text-white lg:block">
+                <h2 className="max-w-[460px] text-[38px] leading-[1.1] font-extrabold tracking-tight">Everything you’re owed, in one place.</h2>
+
+                <div className="lp-float absolute top-[200px] left-12 w-80 rounded-[20px] bg-white p-5 text-slate-900 shadow-[0_24px_50px_rgba(15,23,42,0.25)]">
+                    <div className="flex items-center justify-between">
+                        <span className="text-[13px] text-slate-500">Your dashboard</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-600">PREVIEW</span>
+                    </div>
+                    <div className="mt-1 text-lg leading-snug font-extrabold">What’s owed, overdue and paid, at a glance</div>
+                    <div className="mt-3.5 flex h-[90px] items-end gap-1.5" aria-hidden>
+                        {BARS.map((h, i) => (
+                            <div
+                                key={i}
+                                className={`auth-grow flex-1 rounded-t ${i === BARS.length - 1 ? "bg-blue-600" : "bg-blue-200"}`}
+                                style={{ height: `${h}%`, animationDelay: `${i * 0.06}s` }}
+                            />
+                        ))}
+                    </div>
+                </div>
+
+                <div
+                    className="lp-float absolute top-[300px] right-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-slate-900 shadow-[0_20px_40px_rgba(15,23,42,0.25)]"
+                    style={{ animationDelay: "1s", animationDuration: "7s" }}
+                >
+                    <span className="flex size-[38px] items-center justify-center rounded-lg bg-green-100 text-green-700">
+                        <IndianRupee className="size-5" />
+                    </span>
+                    <span className="text-sm">
+                        <strong className="block">Paid? You’ll know first</strong>
+                        Viewed, paid and overdue alerts
+                    </span>
+                </div>
+
+                <div
+                    className="lp-float absolute bottom-[70px] left-[120px] rounded-2xl bg-indigo-950 px-4 py-3.5 text-sm text-violet-100 shadow-[0_20px_40px_rgba(15,23,42,0.3)]"
+                    style={{ animationDelay: "0.5s", animationDuration: "5.5s" }}
+                >
+                    <strong className="flex items-center gap-1.5 text-white">
+                        <Sparkles className="size-4" />
+                        Invoices from timesheets
+                    </strong>
+                    Your assistant drafts them, you approve
+                </div>
+            </aside>
         </div>
     )
 }

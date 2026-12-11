@@ -243,11 +243,31 @@ export default function BillFromTimesheets() {
 
     return (
         <div className="mx-auto max-w-5xl pb-24">
-            <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Bill From Timesheets</h1>
-            <p className="mt-2 max-w-3xl text-slate-600">
+            <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-3xl font-bold tracking-tight text-slate-900">Bill From Timesheets</h1>
+                <span className="inline-flex h-6.5 items-center gap-1 rounded-full bg-violet-100 px-2.5 text-xs font-bold text-violet-700">
+                    <Sparkles className="size-3.5" /> AI billing
+                </span>
+            </div>
+            <p className="mt-2 max-w-3xl text-sm text-slate-500">
                 Drop this month's timesheets for all your customers. Each one is read and matched to its customer through the consultant's PO /
                 SOW. With AI billing on, the invoices are made automatically and wait for your approval on the Invoices page.
             </p>
+            <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+                {[
+                    ["Timesheets in", "Upload here or email them to your billing mailbox"],
+                    ["Matched & drafted", "Hours × the rate from the PO / rate card"],
+                    ["You approve", "Drafts wait on Invoices, nothing is sent on its own"],
+                ].map(([t, d], i) => (
+                    <li key={t} className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-4">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white">{i + 1}</span>
+                        <span>
+                            <strong className="block text-sm text-slate-900">{t}</strong>
+                            <span className="text-xs text-slate-600">{d}</span>
+                        </span>
+                    </li>
+                ))}
+            </ol>
 
             <EmailIntakeCard businessId={business.id} />
 
@@ -265,14 +285,16 @@ export default function BillFromTimesheets() {
                             onDragLeave={() => setDragging(false)}
                             onDrop={onDrop}
                             className={cn(
-                                "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-8 text-center",
-                                dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 bg-white"
+                                "flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-9 text-center transition-colors",
+                                dragging ? "border-violet-500 bg-violet-50" : "border-violet-200 bg-white hover:border-violet-300"
                             )}
                         >
                             {upload.isPending ? (
                                 <LoaderCircle className="size-7 animate-spin text-blue-600" />
                             ) : (
-                                <Upload className="size-7 text-slate-400" strokeWidth={1.5} />
+                                <span className="flex size-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+                                    <Upload className="size-6" strokeWidth={1.75} />
+                                </span>
                             )}
                             <p className="font-medium text-slate-800">
                                 Drag timesheets here or{" "}
@@ -497,9 +519,9 @@ export default function BillFromTimesheets() {
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
     return (
-        <section className="mt-8">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-900">
-                <span className="flex size-7 items-center justify-center rounded-full bg-blue-700 text-sm text-white">{n}</span>
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+                <span className="flex size-7 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">{n}</span>
                 {title}
             </h2>
             {children}

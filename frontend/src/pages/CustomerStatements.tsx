@@ -6,6 +6,7 @@ import { api, apiDownload, apiGet } from "@/lib/api"
 import { useBusiness } from "@/lib/business-context"
 import { formatDate, formatMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { formatCurrency } from "@/lib/currency"
 import { EntityPicker } from "@/components/EntityPicker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -92,6 +93,18 @@ export default function CustomerStatements() {
         enabled: !!business,
     })
 
+    const invoicesQ = useQuery({
+        queryKey: ["invoices", business?.id],
+        queryFn: async () => {
+            const { data, error } = await api.GET("/api/businesses/{business_id}/invoices", {
+                params: { path: { business_id: business!.id } },
+            })
+            if (error) throw new Error("Failed to load invoices")
+            return data as unknown as { customer_id: string; status: string; amount_due: string; due_date: string; currency?: string | null }[]
+        },
+        enabled: !!business,
+    })
+
     const query: Record<string, string> | undefined = request
         ? request.type === "activity"
             ? { type: "activity", start: request.start, end: request.end }
@@ -131,16 +144,47 @@ export default function CustomerStatements() {
 
     if (!business) return null
 
-    return (
-        <div className="mx-auto max-w-5xl">
-            <h1 className="mb-8 text-3xl font-semibold text-slate-900 print:hidden sm:text-4xl">Customer Statements</h1>
+    // Left list: who has open invoices (same invoice list and cache as the Invoices page).
+    const today = toISO(new Date())
+    const owedMap = new Map<string, { byCur: Map<string, number>; late: boolean }>()
+    for (const inv of invoicesQ.data ?? []) {
+        if (!["sent", "viewed", "partially_paid", "overdue"].includes(inv.status) || Number(inv.amount_due) <= 0) continue
+        const o = owedMap.get(inv.customer_id) ?? { byCur: new Map<string, number>(), late: false }
+        const cur = inv.currency ?? business.currency
+        o.byCur.set(cur, (o.byCur.get(cur) ?? 0) + Number(inv.amount_due))
+        o.late ||= inv.status === "overdue" || inv.due_date < today
+        owedMap.set(inv.customer_id, o)
+    }
+    const owing = (customers ?? [])
+        .filter((c) => owedMap.has(c.id))
+        .map((c) => {
+            const o = owedMap.get(c.id)!
+            const first = [...o.byCur.values()][0] ?? 0
+            return {
+                id: c.id,
+                name: c.company || c.name,
+                late: o.late,
+                first,
+                text: [...o.byCur].map(([cur, v]) => formatCurrency(v.toFixed(2), cur)).join(" + "),
+            }
+        })
+        .sort((a, b) => Number(b.late) - Number(a.late) || b.first - a.first)
 
+    return (
+        <div className="mx-auto max-w-6xl">
+            <div className="mb-6 print:hidden">
+                <h1 className="text-3xl font-bold tracking-tight text-slate-900">Customer Statements</h1>
+                <p className="mt-1.5 text-sm text-slate-500">Everything a customer owes you, on one page they can check</p>
+            </div>
+
+            <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] print:block">
+            <aside className="flex flex-col gap-4 print:hidden lg:sticky lg:top-6">
             <form
                 onSubmit={createStatement}
-                className="mb-10 flex flex-col gap-4 rounded-xl bg-slate-100 p-5 print:hidden sm:p-7 lg:flex-row lg:items-end"
+                className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
             >
-                <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:flex-wrap">
-                    <div className="flex min-w-56 flex-1 flex-col gap-2">
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-2">
                         <Label className="text-slate-700">Customer</Label>
                         <div className="[&_[data-slot=select-trigger]]:h-11 [&_[data-slot=select-trigger]]:bg-white">
                             <EntityPicker
@@ -151,7 +195,7 @@ export default function CustomerStatements() {
                             />
                         </div>
                     </div>
-                    <div className="flex min-w-56 flex-1 flex-col gap-2">
+                    <div className="flex flex-col gap-2">
                         <Label className="text-slate-700">Type</Label>
                         <Select value={type} onValueChange={(v) => setType(v as StatementType)}>
                             <SelectTrigger className="h-11! w-full bg-white">
@@ -167,7 +211,7 @@ export default function CustomerStatements() {
                         </Select>
                     </div>
                     {type === "activity" && (
-                        <div className="flex basis-full flex-col gap-4 sm:flex-row">
+                        <div className="flex flex-col gap-4">
                             <div className="flex flex-1 flex-col gap-2">
                                 <Label htmlFor="st-from" className="text-slate-700">From</Label>
                                 <Input
@@ -196,11 +240,41 @@ export default function CustomerStatements() {
                 <button
                     type="submit"
                     disabled={!customerId || rangeInvalid}
-                    className="h-12 rounded-full bg-blue-600 px-7 text-base font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-11 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     Create Statement
                 </button>
             </form>
+
+            {owing.length > 0 && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h2 className="mb-2.5 px-1 text-xs font-bold tracking-wider text-slate-500 uppercase">Customers who owe you</h2>
+                    <ul className="flex flex-col gap-1">
+                        {owing.slice(0, 8).map((o) => (
+                            <li key={o.id}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCustomerId(o.id)
+                                        setType("outstanding")
+                                        setRequest({ customerId: o.id, type: "outstanding", start: range.start, end: range.end })
+                                    }}
+                                    className={cn(
+                                        "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-slate-50",
+                                        request?.customerId === o.id && "bg-blue-50 hover:bg-blue-50"
+                                    )}
+                                >
+                                    <span className="truncate font-semibold text-slate-900">{o.name}</span>
+                                    <span className={cn("shrink-0 font-bold tabular-nums", o.late ? "text-red-700" : "text-slate-900")}>{o.text}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+            </aside>
+
+            <div className="min-w-0">
 
             {!request && <EmptyState hasCustomers={(customers?.length ?? 0) > 0} />}
             {request && statement.isLoading && <div className="h-96 animate-pulse rounded-xl bg-slate-100" />}
@@ -221,6 +295,8 @@ export default function CustomerStatements() {
                     <StatementDocument st={statement.data} />
                 </>
             )}
+            </div>
+            </div>
         </div>
     )
 }
@@ -321,7 +397,7 @@ function SummaryRow({ label, value, strong }: { label: string; value: string | n
 function StatementDocument({ st }: { st: Statement }) {
     const isActivity = st.type === "activity"
     return (
-        <article className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:border-0 print:p-0 print:shadow-none sm:p-10">
+        <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:border-0 print:p-0 print:shadow-none sm:p-10">
             <header className="mb-10 flex flex-col justify-between gap-6 sm:flex-row">
                 <PartyBlock party={st.business} />
                 <div className="sm:text-right">

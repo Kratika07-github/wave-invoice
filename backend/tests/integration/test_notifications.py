@@ -183,6 +183,7 @@ def test_missing_timesheets_after_the_5th(api):
     db = SessionLocal()
     run(db, db.get(Business, __import__("uuid").UUID(api.biz)), date(2026, 11, 6))
     db.close()
+    no_daily(api)  # opening the bell must not run today's real checks too (from December on, they'd add November)
     [n] = by_kind(api, "timesheets_missing")
     assert n["message"].startswith("2 timesheets for October 2026 not in yet:") and "Arjun" in n["message"]
 

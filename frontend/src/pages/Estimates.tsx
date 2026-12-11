@@ -123,7 +123,7 @@ export default function Estimates() {
     return (
         <div>
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Estimates</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-slate-900">Estimates</h1>
                 <Link to="/sales/estimates/new" className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700">
                     Create Estimate
                 </Link>
@@ -195,10 +195,10 @@ export default function Estimates() {
             )}
 
             {rows.length > 0 && (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white px-5 shadow-sm">
                     <table className="w-full min-w-[720px] text-sm">
                         <thead>
-                            <tr className="border-b-2 border-slate-200 text-left text-slate-700">
+                            <tr className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase">
                                 <th className="py-3 pr-3 font-semibold">Status</th>
                                 <th className="py-3 pr-3 font-semibold">Date</th>
                                 <th className="py-3 pr-3 font-semibold">Number</th>

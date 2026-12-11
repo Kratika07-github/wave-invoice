@@ -4,6 +4,6 @@
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000"
 
 // Placeholder product name shown in the top bar — change to your own brand.
-export const APP_NAME = "Books"
+export const APP_NAME = "SmartInvoice"
 
 export const TOKEN_KEY = "token"

@@ -56,7 +56,9 @@ def test_timesheets_this_month_early(api, monkeypatch):
     world(api)
     r = ask(api, "Whose timesheets came in this month?")
     t = r["reply"]["text"]
-    if date.today().month != 10:
+    # The world's timesheets are October 2026 work: "this month, none yet, here's last month's"
+    # only applies in November 2026. Other months: just "none this month".
+    if (date.today().year, date.today().month) == (2026, 11):
         assert t.startswith(f"No timesheets for {date.today():%B %Y} work yet.") and "October 2026" in t, t
         assert len(r["reply"]["items"]) >= 4
 
@@ -67,8 +69,10 @@ def test_named_month_is_not_switched(api):
     if date.today().month == 11:
         assert r["state"]["month"][1] == 11 and r["reply"]["text"].startswith("No timesheets")
     r = ask(api, "is mahine ke timesheets aaye kya")
-    if date.today().month != 10:
+    if (date.today().year, date.today().month) == (2026, 11):  # last month = the world's October work
         assert "work yet" in r["reply"]["text"]
+    elif date.today().month != 10:
+        assert r["reply"]["text"].startswith("No timesheets")
 
 
 def test_switched_off_actions(api):

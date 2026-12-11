@@ -40,7 +40,7 @@ export default function Bills() {
     return (
         <div>
             <div className="flex items-center justify-between mb-6">
-                <h1 className="text-3xl font-serif">Bills</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-slate-900">Bills</h1>
                 <Button asChild>
                     <Link to="/purchases/bills/new">
                         <Plus className="w-4 h-4 mr-1" />

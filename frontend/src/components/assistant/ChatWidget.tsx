@@ -157,7 +157,7 @@ function canMorph() {
     return !calmMotion() && typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 640px)").matches
 }
 
-/** The speech-bubble tail at the bottom-right, pointing at the Ask Books button. */
+/** The speech-bubble tail at the bottom-right, pointing at the Ask SmartInvoice button. */
 function BubbleTail({ className }: { className?: string }) {
     return (
         <svg viewBox="0 0 34 24" aria-hidden="true" className={cn("absolute right-[8%] -bottom-[21px] h-6 w-[34px] overflow-visible", className)}>
@@ -413,7 +413,7 @@ export function ChatWidget() {
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1/2 right-[calc(100%+12px)] -translate-y-1/2 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"
                     >
-                        Ask Books
+                        Ask SmartInvoice
                     </span>
                 </button>
             )}
@@ -444,7 +444,7 @@ export function ChatWidget() {
                         <header className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
                             <Avatar size="lg" />
                             <div className="min-w-0 flex-1">
-                                <p className="font-semibold text-slate-900">Books Assistant</p>
+                                <p className="font-semibold text-slate-900">SmartInvoice Assistant</p>
                                 <p className="flex items-center gap-1.5 text-xs text-slate-500">
                                     <span className="size-1.5 rounded-full bg-emerald-500" /> Ready To Help
                                 </p>
@@ -545,7 +545,7 @@ export function ChatWidget() {
                                     <ArrowUp className="size-[18px]" />
                                 </button>
                             </form>
-                            <p className="mt-2 text-center text-[11px] text-slate-400">Answers come from your Books data</p>
+                            <p className="mt-2 text-center text-[11px] text-slate-400">Answers come from your SmartInvoice data</p>
                         </div>
                     </section>
                     <BubbleTail className="hidden text-slate-900/10 drop-shadow-[0_6px_6px_rgba(15,23,42,0.12)] sm:block" />

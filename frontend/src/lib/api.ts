@@ -6,15 +6,35 @@ export const api = createClient<paths>({ baseUrl: API_URL })
 
 // localStorage for now — swap for httpOnly cookies before production, since
 // localStorage is readable by any script on the page.
+// "Keep me signed in" unticked: the token lives in sessionStorage instead, so
+// it's gone when the browser closes.
 export function getToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY)
+    try {
+        return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
+    } catch {
+        return null
+    }
+}
+
+export function saveToken(token: string, remember: boolean) {
+    clearToken()
+    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
+}
+
+export function clearToken() {
+    try {
+        localStorage.removeItem(TOKEN_KEY)
+        sessionStorage.removeItem(TOKEN_KEY)
+    } catch {
+        /* storage blocked */
+    }
 }
 
 // Called whenever the backend rejects our token (expired after 24h, signed
 // with an old secret, or the user no longer exists). Clears it and sends the
 // user back to the sign-in page instead of leaving every page blank.
 export function handleUnauthorized() {
-    localStorage.removeItem(TOKEN_KEY)
+    clearToken()
     if (window.location.pathname !== "/login") {
         window.location.href = "/login"
     }

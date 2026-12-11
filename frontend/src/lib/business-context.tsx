@@ -12,6 +12,10 @@ function readPicked(): string | null {
         return null
     }
 }
+/** Open this business next time the app loads (e.g. after joining a team). */
+export function openOnNextLoad(id: string) {
+    writePicked(id)
+}
 function writePicked(id: string) {
     try {
         localStorage.setItem(PICKED_KEY, id)
@@ -20,7 +24,18 @@ function writePicked(id: string) {
     }
 }
 
-export type NewBusiness = { name: string; currency: string; email?: string | null; phone?: string | null; address?: string | null }
+export type NewBusiness = {
+    name: string
+    currency: string
+    email?: string | null
+    phone?: string | null
+    address?: string | null
+    gstin?: string | null
+    country?: string | null
+}
+
+/** Your role in a business (Settings -> Team). */
+export type Role = "owner" | "admin" | "accountant" | "viewer"
 
 export type Business = {
     id: string
@@ -30,6 +45,11 @@ export type Business = {
     phone: string | null
     currency: string // home currency, e.g. "INR"
     has_logo: boolean
+    gstin?: string | null
+    country?: string | null
+    my_role?: Role | null
+    /** paused by the platform admin: nothing in it can be opened */
+    suspended?: boolean
 }
 
 type BusinessContextValue = {
@@ -42,6 +62,8 @@ type BusinessContextValue = {
     addBusiness: (b: NewBusiness) => Promise<Business>
     loading: boolean
     error: string | null
+    /** Signed in but no business yet: the app sends you to "Set up your business". */
+    needsSetup: boolean
     /** Reload after editing business info or uploading a logo. */
     refresh: () => Promise<void>
     /** Bumps whenever the logo changes, to bust the <img> cache. */
@@ -57,6 +79,7 @@ const BusinessContext = createContext<BusinessContextValue>({
     },
     loading: true,
     error: null,
+    needsSetup: false,
     refresh: async () => {},
     logoVersion: 0,
 })
@@ -68,12 +91,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     const current = useRef<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [needsSetup, setNeedsSetup] = useState(false)
     const [logoVersion, setLogoVersion] = useState(0)
 
     const load = useCallback(async () => {
         try {
             const data = (await apiGet<Business[]>("/api/businesses")).map((b) => ({ ...b, currency: b.currency || "INR" }))
             setBusinesses(data)
+            setNeedsSetup(!data || data.length === 0)
             if (!data || data.length === 0) {
                 setError("No business found for this account")
                 setBusiness(null)
@@ -97,6 +122,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         if (!isAuthenticated) {
             setBusiness(null)
             setBusinesses([])
+            setNeedsSetup(false)
             current.current = null
             setLoading(false)
             return
@@ -135,7 +161,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     }, [load])
 
     return (
-        <BusinessContext.Provider value={{ business, businesses, switchBusiness, addBusiness, loading, error, refresh, logoVersion }}>
+        <BusinessContext.Provider value={{ business, businesses, switchBusiness, addBusiness, loading, error, needsSetup, refresh, logoVersion }}>
             {children}
         </BusinessContext.Provider>
     )

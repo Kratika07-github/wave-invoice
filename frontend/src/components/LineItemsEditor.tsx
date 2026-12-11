@@ -38,7 +38,7 @@ export function LineItemsEditor<T extends FieldValues>({
 
     return (
         <div className="flex flex-col gap-3">
-            <Table>
+            <Table framed={false}>
                 <TableHeader>
                     <TableRow>
                         <TableHead>Description</TableHead>
